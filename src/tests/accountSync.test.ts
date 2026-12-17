@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CATALOG, CATALOG_BY_ID } from '../data';
 import { generatePlan } from '../algorithms/planner';
+import { guardAccountRequest, resolveAccountSyncMode } from '../config/accountSyncMode';
 import { accountKey, exchange, PLAN_KEY, prefix, readCache, reconcile, same, snapshot,
-  validatePlan, type Cache, type Data, type Saved } from '../utils/accountSync';
+  validatePlan, writeCache, type Cache, type Data, type Saved } from '../utils/accountSync';
 import { mergeProgress, withTombstones } from '../utils/cloudProgress';
 import { emptyProgress, episodeNumbers, setStatus, STORAGE_KEY, toggleEpisode } from '../utils/progress';
 
@@ -24,6 +25,49 @@ const cache = (local:Data,base=empty):Cache => ({revision:'1',local,base});
 const reply = (data:Data) => ({owner:'A',revision:'2',data});
 
 describe('account cache and consent',()=>{
+  it('defaults to local account storage unless cloud mode is explicitly selected',()=>{
+    expect(resolveAccountSyncMode(undefined)).toBe('local');
+    expect(resolveAccountSyncMode('preview')).toBe('local');
+    expect(resolveAccountSyncMode('cloud')).toBe('cloud');
+  });
+  it('does not call the cloud request boundary in local mode',async()=>{
+    const rpc = vi.fn(async()=>({owner:'A',revision:'2',data:empty}));
+    const request = guardAccountRequest('local',rpc);
+    await expect(request('A',null,null)).rejects.toThrow('local-only mode');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('preserves the cloud request path for explicit post-migration enablement',async()=>{
+    const rpc = vi.fn(async()=>({owner:'A',revision:'2',data:empty}));
+    const request = guardAccountRequest('cloud',rpc);
+    await expect(request('A',null,null)).resolves.toEqual({owner:'A',revision:'2',data:empty});
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+  it('persists authenticated progress and plans in the owning browser cache only',()=>{
+    const values = new Map<string,string>([
+      [STORAGE_KEY,JSON.stringify(watched.progress)],
+      [PLAN_KEY,JSON.stringify(saved)],
+      [prefix('A')+STORAGE_KEY,JSON.stringify(partial.progress)],
+    ]);
+    const storage = {
+      getItem:(key:string)=>values.get(key) ?? null,
+      setItem:(key:string,value:string)=>{values.set(key,value);},
+    };
+    const before = readCache(storage,'A');
+    const local = {
+      ...before.local,
+      progress:toggleEpisode(before.local.progress,loki,3,date),
+      plan:saved,
+      planStamp:'local-only-plan',
+    };
+    writeCache(storage,'A',{...before,local});
+
+    expect(readCache(storage,'A').local).toEqual(local);
+    expect(readCache(storage,'B').local).toEqual(empty);
+    expect(values.get(STORAGE_KEY)).toBe(JSON.stringify(watched.progress));
+    expect(values.get(PLAN_KEY)).toBe(JSON.stringify(saved));
+    expect(values.get(prefix('A')+STORAGE_KEY)).toBe(JSON.stringify(partial.progress));
+    expect(JSON.parse(values.get(accountKey('A'))!).owner).toBe('A');
+  });
   it('keeps the preflight and database episode limits aligned with every permanent catalog ID',()=>{
     const expected = Object.fromEntries(CATALOG.map(item=>[item.id,episodeNumbers(item).length]));
     const sql = (path:string) => readFileSync(new URL('../../supabase/'+path,import.meta.url),'utf8');

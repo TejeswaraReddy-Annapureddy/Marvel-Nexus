@@ -7,7 +7,7 @@ import { badgeArt } from '../utils/badgeArt';
 // Mounted below the owner-keyed progress provider. Never carry a celebration
 // across sign-out, and don't congratulate someone for restoring a cloud cache.
 export function UnlockNotice() {
-  const {state,cloudStatus} = useProgress();
+  const {state,cloudStatus,cloudAvailable} = useProgress();
   const previous = useRef<Set<string> | null>(null);
   const [medal,setMedal] = useState<Achievement>();
   useEffect(()=>{
@@ -15,9 +15,9 @@ export function UnlockNotice() {
     const prior = previous.current;
     previous.current = new Set(earned.map(b=>b.id));
     const fresh = prior && earned.reverse().find(b=>!prior.has(b.id));
-    if (fresh && (cloudStatus==='Guest mode' || cloudStatus==='Changes pending')) setMedal(fresh);
+    if (fresh && (!cloudAvailable || cloudStatus==='Changes pending')) setMedal(fresh);
     else setMedal(old=>earned.find(b=>b.id===old?.id) ? old : undefined);
-  },[state,cloudStatus]);
+  },[state,cloudStatus,cloudAvailable]);
   useEffect(()=>{
     if (!medal) return;
     const timer = window.setTimeout(()=>setMedal(undefined),4500);

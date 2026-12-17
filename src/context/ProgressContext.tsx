@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { StaleEdit, useAccountSync } from '../hooks/useAccountSync';
+import { ACCOUNT_SYNC_MODE } from '../config/accountSyncMode';
 import { PLAN_KEY, same, validatePlan, type Saved } from '../utils/accountSync';
 import { mergeProgress, withTombstones } from '../utils/cloudProgress';
 import type { ContentItem } from '../types/content';
@@ -19,6 +20,7 @@ interface ProgressApi {
   importJson: (json: string) => void; // throws Error with a readable message
   persisted: boolean;
   cloudStatus: string;
+  cloudAvailable: boolean;
   mergeGuest: () => void;
   syncNow: () => void;
   hasGuest: boolean;
@@ -92,7 +94,7 @@ function Account({uid,children}:{uid:string;children:ReactNode}) {
   }
   const api:ProgressApi = {
     ...actions(progress,update), saved:plan, savePlan, persisted:healthy,
-    cloudStatus:status, syncNow, conflict, resolve,
+    cloudStatus:status, cloudAvailable:ACCOUNT_SYNC_MODE === 'cloud', syncNow, conflict, resolve,
     hasGuest:guest.healthy && Object.keys(guest.state.entries).length > 0,
     mergeGuest:()=>{ if (guest.healthy) update(s=>mergeProgress(guest.state,s)); },
     accountBackup:()=>({cache,conflictingCloud:conflict?.reply}),
@@ -146,7 +148,7 @@ function Guest({children}:{children:ReactNode}) {
     } catch { return false; }
   }
   return <Ctx.Provider value={{...actions(state,update),persisted,saved,savePlan,
-    cloudStatus:'Guest mode',syncNow:()=>{},mergeGuest:()=>{},hasGuest:false}}>{children}</Ctx.Provider>;
+    cloudStatus:'Guest mode',cloudAvailable:false,syncNow:()=>{},mergeGuest:()=>{},hasGuest:false}}>{children}</Ctx.Provider>;
 }
 
 export function useProgress(): ProgressApi {

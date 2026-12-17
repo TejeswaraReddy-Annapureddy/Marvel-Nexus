@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../services/supabase';
-import { accountKey, exchange, readCache, reconcile, same, validateData,
+import { ACCOUNT_SYNC_MODE, guardAccountRequest } from '../config/accountSyncMode';
+import { accountKey, exchange, readCache, reconcile, same, writeCache,
   type Cache, type Data, type RequestSync, type Snapshot } from '../utils/accountSync';
 import { emptyProgress } from '../utils/progress';
 
 class SessionRejected extends Error {}
 export class StaleEdit extends Error {}
-const request: RequestSync = async (uid, revision, data) => {
+const rpcRequest: RequestSync = async (uid, revision, data) => {
   const { data: response, error } = await supabase!.rpc('nexus_sync', {
     expected_owner:uid, expected_revision:revision, proposed:data,
   }).abortSignal(AbortSignal.timeout(12000));
@@ -16,6 +17,7 @@ const request: RequestSync = async (uid, revision, data) => {
   if (error) throw error;
   return response;
 };
+const request = guardAccountRequest(ACCOUNT_SYNC_MODE, rpcRequest);
 
 function initial(uid: string) {
   try { return { cache:readCache(localStorage,uid), healthy:true }; }
@@ -26,12 +28,15 @@ function initial(uid: string) {
 }
 
 const unavailable = 'Account storage unavailable or invalid. Changes blocked. Export a backup before recovery.';
+const localOnlyStatus = 'Local-only mode · saved in this browser';
 type Conflict = { reply:Snapshot; conflicts:string[]; original:Cache };
 
 export function useAccountSync(uid: string) {
   const [start] = useState(() => initial(uid));
   const [cache,setCache] = useState<Cache>(start.cache);
-  const [status,setStatus] = useState(start.healthy ? 'Checking cloud data…' : unavailable);
+  const [status,setStatus] = useState(start.healthy
+    ? ACCOUNT_SYNC_MODE === 'cloud' ? 'Checking cloud data…' : localOnlyStatus
+    : unavailable);
   const [conflict,setConflict] = useState<Conflict>();
   const [healthy,setHealthy] = useState(start.healthy);
   const [rejected,setRejected] = useState(false);
@@ -46,9 +51,7 @@ export function useAccountSync(uid: string) {
   // Never hold a browser lock during the network round trip. Reread under
   // the lock before applying the result so edits made in flight survive.
   const commit = useCallback((next: Cache) => {
-    validateData(next.local);
-    localStorage.setItem(accountKey(uid),JSON.stringify({owner:uid,...next}));
-    setCache(next);
+    setCache(writeCache(localStorage,uid,next));
     setHealthy(true);
     setConflict(undefined);
   }, [uid]);
@@ -65,8 +68,8 @@ export function useAccountSync(uid: string) {
         const local = change(latest.local);
         commit(resolution ? { revision:resolution.reply.revision, base:resolution.reply.data, local }
           : { ...latest, local });
-        setStatus('Changes pending');
-        syncNow();
+        setStatus(ACCOUNT_SYNC_MODE === 'cloud' ? 'Changes pending' : localOnlyStatus);
+        if (ACCOUNT_SYNC_MODE === 'cloud') syncNow();
         return true;
       });
     } catch (error) {
@@ -79,6 +82,22 @@ export function useAccountSync(uid: string) {
   }, [uid,commit,syncNow,storageError]);
 
   useEffect(() => {
+    if (ACCOUNT_SYNC_MODE === 'local') {
+      active.current = true;
+      const changed = (event: StorageEvent) => {
+        if (event.key !== accountKey(uid) && event.key !== null) return;
+        try {
+          setCache(readCache(localStorage,uid));
+          setHealthy(true);
+          setStatus(localOnlyStatus);
+        } catch { storageError(); }
+      };
+      window.addEventListener('storage',changed);
+      return () => {
+        active.current = false;
+        window.removeEventListener('storage',changed);
+      };
+    }
     active.current = true;
     let alive = true, running = false, again = false;
     let timer = 0;

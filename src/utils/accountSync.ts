@@ -95,6 +95,17 @@ export function readCache(storage: Pick<Storage,'getItem'>, uid: string): Cache 
   return { revision: null, base, local: validateData({ ...base, progress: legacy.state }) };
 }
 
+export function writeCache(storage: Pick<Storage,'setItem'>, uid: string, cache: Cache): Cache {
+  check(cache.revision === null || (str(cache.revision) && !!cache.revision));
+  const next = {
+    revision: cache.revision,
+    base: validateData(cache.base),
+    local: validateData(cache.local),
+  };
+  storage.setItem(accountKey(uid), JSON.stringify({ owner: uid, ...next }));
+  return next;
+}
+
 // JSONB reorders keys. Never use wall clocks or JSON property order to choose a winner.
 export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;

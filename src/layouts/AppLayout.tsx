@@ -17,7 +17,7 @@ export default function AppLayout() {
   const { session } = useAuth();
   const [theme, toggle] = useTheme();
   const [open, setOpen] = useState(false);
-  const { persisted, cloudStatus, syncNow, exportJson } = useProgress();
+  const { persisted, cloudStatus, cloudAvailable, syncNow, exportJson } = useProgress();
   const { pathname, hash } = useLocation();
   useEffect(() => {
     setOpen(false);
@@ -74,7 +74,7 @@ export default function AppLayout() {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">
         {session && cloudStatus !== 'Synced' && <div role="status" className="mb-5 rounded-lg border border-edge bg-panel p-4 text-sm">
           {cloudStatus} <NavLink className="underline" to="/my-nexus">My Nexus</NavLink>
-          <button className="ml-4 underline" onClick={syncNow}>Sync now</button>
+          {cloudAvailable && <button className="ml-4 underline" onClick={syncNow}>Sync now</button>}
         </div>}
         {!session && !persisted && (
           <div role="alert" className="mb-5 rounded-lg border border-crimson p-4 text-sm">

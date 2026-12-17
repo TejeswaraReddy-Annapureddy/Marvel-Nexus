@@ -35,7 +35,7 @@ function kindLabel(kind: string, priority: string): string {
 
 export default function Planner() {
   useDocumentMeta('Watchlist planner', 'Tell the planner your time and viewing history and it builds a day-by-day Marvel watchlist for your chosen roadmap.');
-  const { state, saved, savePlan, cloudStatus } = useProgress();
+  const { state, saved, savePlan, cloudStatus, cloudAvailable } = useProgress();
   const [params] = useSearchParams();
   const [region, setRegion] = useRegion();
   const [releaseDeadline, setReleaseDeadline] = useState(false);
@@ -134,10 +134,12 @@ export default function Planner() {
     a.href = url; a.download = 'marvel-nexus-plan.json'; a.click(); URL.revokeObjectURL(url);
   };
   const save = async () => {
-    if (!plan || (saved && !window.confirm('Replace the saved plan? This also updates your account if signed in.'))) return;
+    if (!plan || (saved && !window.confirm(cloudAvailable
+      ? 'Replace the saved plan? This also updates your account if signed in.'
+      : 'Replace the saved plan in this browser?'))) return;
     const ok = await savePlan({ savedAt:new Date().toISOString(), title:planTitle, plan });
     if (!ok) flash('Save failed. Check storage or export JSON before refreshing.');
-    else flash(cloudStatus === 'Guest mode' ? 'Plan saved in this browser.' : 'Plan saved locally. Check My Nexus for cloud status.');
+    else flash(!cloudAvailable || cloudStatus === 'Guest mode' ? 'Plan saved in this browser.' : 'Plan saved locally. Check My Nexus for cloud status.');
   };
   const counts = plan ? {
     essential: plan.items.filter((i) => i.kind !== 'prerequisite' && i.priority === 'essential').length,
