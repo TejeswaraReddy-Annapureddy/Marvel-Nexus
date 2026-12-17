@@ -12,10 +12,11 @@ export default {
         ink: 'rgb(var(--nx-ink) / <alpha-value>)',
         mute: 'rgb(var(--nx-mute) / <alpha-value>)',
         crimson: 'rgb(var(--nx-crimson) / <alpha-value>)',
+        steel: 'rgb(var(--nx-steel) / <alpha-value>)',
       },
       fontFamily: {
         display: ['"Big Shoulders Display"', 'Impact', 'sans-serif'],
-        body: ['"Source Sans 3"', 'system-ui', 'sans-serif'],
+        body: ['system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
       },
     },
   },

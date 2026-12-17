@@ -82,7 +82,7 @@ export function movie(a: Common & { min: number | null; type?: ContentType; conf
 export function season(a: Omit<Common, 'id' | 'title'> & { series: string; st: string; n: number; one?: boolean; eps: number | null; avg: number }): ContentItem {
   const id = `${a.series}-s${a.n}`;
   const hard = [...(a.hard ?? []), ...(a.n > 1 ? [`${a.series}-s${a.n - 1}`] : [])];
-  const minutes = a.eps ? Math.round(a.eps * a.avg) : null;
+  const minutes = a.eps && a.avg > 0 ? Math.round(a.eps * a.avg) : null;
   const title = a.one ? a.st : `${a.st} (Season ${a.n})`;
   const item = build({ ...a, id, title, hard }, 'season', minutes, 'estimated', {
     seriesId: a.series,

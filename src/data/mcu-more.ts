@@ -3,11 +3,11 @@ import { movie, season } from './factory';
 
 const BND_SRC: SourceRef[] = [
   { label: 'Release date: Box Office Mojo', url: 'https://www.boxofficemojo.com/title/tt22084616/credits' },
-  { label: 'Runtime of about 150 min is from theatre listings and press reports', url: 'https://www.superherohype.com/movies/670708-spider-man-brand-new-day-runtime-confirmed-for-tom-holland-mcu-movie' },
+  { label: 'TMDB reported runtime', url: 'https://www.themoviedb.org/movie/969681' },
 ];
 const slate = (label: string, url: string): SourceRef[] => [{ label, url }];
 const WM_SRC = slate('Release date: ABC News / Good Morning America (8 episodes, 27 Jan 2026)', 'https://www.goodmorningamerica.com/culture/story/marvels-tv-universe-expanding-man-daredevil-men-2026-126599350');
-const DD2_SRC = slate('Release date 4 Mar 2026: ABC News / Good Morning America', 'https://www.goodmorningamerica.com/culture/story/marvels-tv-universe-expanding-man-daredevil-men-2026-126599350');
+
 
 /** MCU Phase 4-6 films and specials. Hard prerequisites are kept minimal on purpose. */
 export const MCU_FILMS_MORE = [
@@ -21,7 +21,7 @@ export const MCU_FILMS_MORE = [
   movie({ id: 'black-panther-wakanda-forever-2022', title: 'Black Panther: Wakanda Forever', date: '2022-11-11', min: 161, u: 'mcu', mcu: true, chars: 'Black Panther', soft: ['black-panther-2018'] }),
   movie({ id: 'guardians-holiday-special-2022', title: 'The Guardians of the Galaxy Holiday Special', date: '2022-11-25', min: 44, u: 'mcu', mcu: true, type: 'special', chars: 'Guardians of the Galaxy', soft: ['guardians-of-the-galaxy-vol-2-2017'] }),
   movie({ id: 'ant-man-and-the-wasp-quantumania-2023', title: 'Ant-Man and the Wasp: Quantumania', date: '2023-02-17', min: 125, u: 'mcu', mcu: true, chars: 'Ant-Man', soft: ['ant-man-and-the-wasp-2018'] }),
-  movie({ id: 'guardians-of-the-galaxy-vol-3-2023', title: 'Guardians of the Galaxy Vol. 3', date: '2023-05-05', min: 150, u: 'mcu', mcu: true, chars: 'Guardians of the Galaxy', soft: ['guardians-of-the-galaxy-vol-2-2017', 'guardians-holiday-special-2022'] }),
+  movie({ id: 'guardians-of-the-galaxy-vol-3-2023', title: 'Guardians of the Galaxy Vol. 3', date: '2023-05-05', min: 145, u: 'mcu', mcu: true, chars: 'Guardians of the Galaxy', soft: ['guardians-of-the-galaxy-vol-2-2017', 'guardians-holiday-special-2022'] }),
   movie({ id: 'the-marvels-2023', title: 'The Marvels', date: '2023-11-10', min: 105, u: 'mcu', mcu: true, chars: 'Captain Marvel', soft: ['captain-marvel-2019', 'wandavision-s1', 'ms-marvel-s1'] }),
   movie({ id: 'deadpool-and-wolverine-2024', title: 'Deadpool & Wolverine', date: '2024-07-26', min: 128, u: 'wolverine-deadpool', mcu: true, chars: 'Deadpool|Wolverine', soft: ['deadpool-2016', 'deadpool-2-2018', 'logan-2017', 'loki-s1'] }),
   movie({ id: 'captain-america-brave-new-world-2025', title: 'Captain America: Brave New World', date: '2025-02-14', min: 118, u: 'mcu', mcu: true, chars: 'Captain America', soft: ['falcon-winter-soldier-s1'] }),
@@ -48,16 +48,24 @@ export const MCU_TV = [
   season({ ...D, series: 'echo', st: 'Echo', n: 1, one: true, date: '2024-01-09', eps: 5, avg: 45, chars: 'Echo' }),
   season({ ...D, series: 'agatha-all-along', st: 'Agatha All Along', n: 1, one: true, date: '2024-09-18', eps: 9, avg: 43, chars: 'Agatha Harkness', soft: ['wandavision-s1'] }),
   season({ ...D, series: 'daredevil-born-again', st: 'Daredevil: Born Again', n: 1, date: '2025-03-04', eps: 9, avg: 52, chars: 'Daredevil|Punisher' }),
-  season({ ...D, series: 'daredevil-born-again', st: 'Daredevil: Born Again', n: 2, date: '2026-03-04', eps: null, avg: 0, chars: 'Daredevil|Punisher', src: DD2_SRC, verified: '2026-12-12' }),
+  reportedSeason('daredevil-born-again','Daredevil: Born Again',2,'2026-03-24',[53,49,50,54,53,52,48,54],'Daredevil|Punisher',202555,'march'),
   season({ ...D, series: 'ironheart', st: 'Ironheart', n: 1, one: true, date: '2025-06-24', eps: 6, avg: 46, chars: 'Ironheart', soft: ['black-panther-wakanda-forever-2022'] }),
   season({ ...D, series: 'wonder-man', st: 'Wonder Man', n: 1, one: true, date: '2026-01-27', eps: 8, avg: 40, src: WM_SRC, verified: '2026-12-12' }),
-  season({ ...D, series: 'visionquest', st: 'VisionQuest', n: 1, one: true, date: '2026-10-14', eps: null, avg: 0, status: 'unknown', chars: 'Vision', soft: ['wandavision-s1'],
-    src: slate('Date reported by CinemaBlend; not confirmed here. Episode count and runtime not on record.', 'https://www.cinemablend.com/television/2488233/upcoming-marvel-tv-shows-coming-to-disney-plus?pv=search') }),
+  reportedSeason('visionquest','VisionQuest',1,'2026-10-13',[56,48,54,51,48,57,65,72],'Vision',213375,'october'),
   // Marvel Animation, outside the numbered phases.
   season({ series: 'x-men-97', st: "X-Men '97", n: 1, one: false, date: '2024-03-20', eps: 10, avg: 33, u: 'animated', animated: true, canon: 'alternate-universe', chars: 'X-Men' }),
-  season({ series: 'x-men-97', st: "X-Men '97", n: 2, one: false, date: null, eps: null, avg: 0, u: 'animated', animated: true, canon: 'alternate-universe', chars: 'X-Men', status: 'unknown',
-    src: slate('Announced for summer 2026; release not confirmed here.', 'https://www.thewrap.com/creative-content/what-to-watch/2026-marvel-movies-tv-shows/') }),
+  reportedSeason('x-men-97',"X-Men '97",2,'2026-07-01',[33,29,29,35,31,34,30,34,32],'X-Men',138502,'july'),
   season({ series: 'friendly-neighborhood-spider-man', st: 'Your Friendly Neighborhood Spider-Man', n: 1, one: false, date: '2025-01-29', eps: 10, avg: 25, u: 'animated', animated: true, canon: 'alternate-universe', chars: 'Spider-Man' }),
   season({ series: 'eyes-of-wakanda', st: 'Eyes of Wakanda', n: 1, one: true, date: '2025-08-01', eps: 4, avg: 25, u: 'animated', animated: true, canon: 'mcu-canon', mcu: true, chars: 'Black Panther' }),
   season({ series: 'marvel-zombies', st: 'Marvel Zombies', n: 1, one: true, date: '2025-09-24', eps: 4, avg: 30, u: 'animated', animated: true, canon: 'alternate-universe' }),
 ];
+
+function reportedSeason(series:string,st:string,n:number,date:string,times:number[],chars:string,tmdb:number,month:string) {
+  const animation = series === 'x-men-97';
+  const item = season({...(animation ? {u:'animated',animated:true,canon:'alternate-universe' as const} : D),series,st,n,date,eps:times.length,avg:0,chars,
+    one:series==='visionquest',soft:series==='visionquest'?['wandavision-s1']:undefined,verified:'2026-12-16',src:[
+      {label:'Disney+ US premiere',url:'https://press.disneyplus.com/news/next-on-disney-plus-'+month+'-2026'},
+      {label:'TMDB episode listings and runtimes',url:'https://www.themoviedb.org/tv/'+tmdb+'/season/'+n},
+    ]});
+  return {...item,episodeRuntimes:times,runtimeMinutes:times.reduce((a,b)=>a+b,0),runtimeConfidence:'reported' as const};
+}

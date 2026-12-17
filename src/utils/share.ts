@@ -1,11 +1,12 @@
 import type { PlanResult } from '../types/planner';
 import { formatMinutes } from './time';
 
-export function planToText(plan: PlanResult, title: string): string {
+export function planToText(plan: PlanResult, title: string, detailed = true): string {
   const lines: string[] = [
     `${title} (Marvel Nexus)`,
     `Time: ${formatMinutes(plan.scheduledMinutes)} of ${formatMinutes(plan.budgetMinutes)}, ${plan.days.length} day(s)`,
-    `Preparation coverage: ${plan.coverage.percent}%`,
+    ...(plan.schedule ? [(plan.schedule.mode==='whole'?'Flexible target':'Strict limit')+' of '+formatMinutes(plan.schedule.minutes)+' per day for '+plan.schedule.days+' day(s)'] : []),
+    plan.coverage.essentialCovered+' of '+plan.coverage.essentialTotal+' essential titles covered',
     ...(plan.approximateIds.length ? ['Some runtimes are estimates.'] : []),
     '',
   ];
@@ -18,7 +19,10 @@ export function planToText(plan: PlanResult, title: string): string {
     }
     lines.push('');
   }
-  if (plan.skipped.length > 0) {
+  if (plan.schedule && plan.days.length && plan.schedule.days > plan.days.length) {
+    lines.push('Rest after day '+plan.days.length+' through day '+plan.schedule.days+'.');
+  }
+  if (detailed && plan.skipped.length) {
     lines.push('Skipped:');
     for (const s of plan.skipped) lines.push(`- ${s.title}: ${s.detail}`);
     lines.push('');
@@ -74,12 +78,12 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Uses the Web Share API when available. Returns false if unsupported so the caller can fall back to copying. */
-export async function shareText(title: string, text: string): Promise<boolean> {
+export async function shareText(title: string, text: string): Promise<boolean | null> {
   if (typeof navigator.share !== 'function') return false;
   try {
     await navigator.share({ title, text });
     return true;
-  } catch {
-    return false; // dismissed or failed
+  } catch (error) {
+    return error instanceof Error && error.name === 'AbortError' ? null : false;
   }
 }

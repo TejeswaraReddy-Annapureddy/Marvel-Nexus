@@ -121,11 +121,26 @@ describe('Doomsday planner', () => {
     for (const i of fav.items) expect((CATALOG.find((c) => c.id === i.id)!.relevance['doomsday']?.score ?? 0) >= 0).toBe(true);
   });
   it('reports titles with unknown runtimes instead of silently dropping them', () => {
-    const r = generatePlan(CATALOG, input({ minutesPerDay: 3000 }));
+    const incomplete = CATALOG.map(c=>c.id==='visionquest-s1' ? {...c,runtimeMinutes:null,episodeRuntimes:undefined} : c);
+    const r = generatePlan(incomplete, input({ minutesPerDay: 3000 }));
+    expect(r.skipped.find(s=>s.id==='visionquest-s1')?.code).toBe('runtime-unknown');
     expect(r.skipped.some((s) => s.id === 'visionquest-s1')).toBe(true);
   });
   it('marks estimated runtimes', () => {
     const r = generatePlan(CATALOG, input({ minutesPerDay: 1800, preference: 'balanced' }));
     expect(r.approximateIds.length).toBeGreaterThan(0);
+  });
+});
+
+describe('artwork picks and SEO files', () => {
+  it('only uses catalog ids for universe and roadmap art', async () => {
+    const { UNIVERSE_ART, ROADMAP_ART } = await import('../data/art');
+    for (const id of [...Object.values(UNIVERSE_ART), ...Object.values(ROADMAP_ART)]) expect(CATALOG.some((c) => c.id === id)).toBe(true);
+    for (const rm of ROADMAPS) expect(rm.id in ROADMAP_ART).toBe(true);
+  });
+  it('lists every roadmap in the sitemap', async () => {
+    const { readFileSync } = await import('node:fs');
+    const xml = readFileSync('public/sitemap.xml', 'utf8');
+    for (const rm of ROADMAPS) expect(xml.includes(`/roadmaps/${rm.id}<`)).toBe(true);
   });
 });

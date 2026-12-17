@@ -10,9 +10,12 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "tmdb:verify": "node scripts/tmdb-check.mjs",
+    "tmdb:suggest": "node scripts/tmdb-check.mjs suggest"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^0.468.0",
     "motion": "^12.0.0",
     "react": "^18.3.1",

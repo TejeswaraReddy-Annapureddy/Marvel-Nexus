@@ -10,10 +10,13 @@ export interface PlannerInput {
   totalDays: number;
   minutesPerDay: number;
   watchedIds: Iterable<string>;
+  episodesWatched?: Readonly<Record<string, readonly number[]>>;
+  excludedIds?: Iterable<string>;
   allowRewatch: boolean;
   preference: PreferenceLevel;
   include: { animated: boolean; series: boolean; legacy: boolean };
   allowSplitAcrossDays: boolean;
+  flexibleDays?: boolean;
   order: ViewingOrder;
   /** Boosts relevance of matching titles that already have a score for the target. Never adds unrelated titles. */
   favorites?: { universes: string[]; characters: string[] };
@@ -22,6 +25,7 @@ export interface PlannerInput {
 export type SkipCode =
   | 'not-enough-time'
   | 'time-fragmentation'
+  | 'user-excluded'
   | 'category-excluded'
   | 'blocked-prerequisite'
   | 'below-preference'
@@ -69,6 +73,8 @@ export interface IncompleteSeries {
 
 export interface PlanResult {
   budgetMinutes: number;
+  /** Older saved plans only recorded the total budget. */
+  schedule?: { mode: 'whole' | 'strict'; days: number; minutes: number; roadmapId: string };
   scheduledMinutes: number;
   remainingMinutes: number;
   items: PlannedItem[]; // in viewing order

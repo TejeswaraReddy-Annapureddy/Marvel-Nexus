@@ -8,7 +8,7 @@ const sp = (u: string, id: string, title: string, date: string, min: number, ext
 /** Fox X-Men franchise: 13 films. Deadpool & Wolverine lives in mcu-more.ts. */
 export const FOX_XMEN = [
   fox('x-men-2000', 'X-Men', '2000-07-14', 104),
-  fox('x2-2003', 'X2: X-Men United', '2003-05-02', 134, 'X-Men', ['x-men-2000']),
+  movie({ id: 'x2-2003', title: 'X2: X-Men United', date: '2003-05-02', min: 134, u: 'fox-xmen', chars: 'X-Men', hard: ['x-men-2000'] }),
   fox('x-men-the-last-stand-2006', 'X-Men: The Last Stand', '2006-05-26', 104, 'X-Men', ['x2-2003']),
   fox('x-men-origins-wolverine-2009', 'X-Men Origins: Wolverine', '2009-05-01', 107, 'Wolverine'),
   fox('x-men-first-class-2011', 'X-Men: First Class', '2011-06-03', 132),

@@ -1,4 +1,5 @@
 import type { ContentItem, RelevanceScore } from '../types/content';
+import { eventFields } from './events';
 
 /** Roadmap/target id used by the Infinity Saga seed scores below. */
 export const INFINITY_MARATHON = 'infinity-saga-marathon';
@@ -132,9 +133,8 @@ export const CONTENT: ContentItem[] = [
   // Upcoming. Scores and prerequisites are intentionally empty until curated.
   {
     id: 'avengers-doomsday-2026', title: 'Avengers: Doomsday',
-    releaseDate: '2026-12-18', releaseDatePrecision: 'day', releaseYear: 2026, releaseStatus: 'confirmed',
-    regionalReleases: [{ region: 'GB', date: '2026-12-16' }],
-    contentType: 'movie', runtimeMinutes: 165, runtimeConfidence: 'estimated',
+    ...eventFields('avengers-doomsday-2026'),
+    contentType: 'movie', runtimeMinutes: 152, runtimeConfidence: 'reported',
     universeId: 'mcu', sagaId: 'multiverse-saga', phaseId: 'phase-6', canon: 'mcu-canon', animated: false,
     posterRef: null, backdropRef: null,
     synopsis: 'Upcoming Marvel Studios film directed by Anthony and Joe Russo.',
@@ -142,13 +142,13 @@ export const CONTENT: ContentItem[] = [
     sources: [
       { label: 'Disney official page (US date, directors)', url: 'https://movies.disney.com/avengers-doomsday' },
       { label: 'Empire / Digital Spy (UK date moved to 16 Dec)', url: 'https://www.empireonline.com/movies/news/avengers-doomsday-officially-sets-earlier-uk-cinema-release/' },
-      { label: 'Runtime of about 165 min is a press report, not a final cut', url: 'https://www.slashfilm.com/2214774/avengers-doomsday-runtime-marvel/' },
+      { label: 'TMDB reported runtime', url: 'https://www.themoviedb.org/movie/1003596' },
     ],
     lastVerified: '2026-12-12',
   },
   {
     id: 'avengers-secret-wars-2027', title: 'Avengers: Secret Wars',
-    releaseDate: '2027-12-17', releaseDatePrecision: 'day', releaseYear: 2027, releaseStatus: 'confirmed',
+    ...eventFields('avengers-secret-wars-2027'),
     contentType: 'movie', runtimeMinutes: null, runtimeConfidence: 'unverified',
     universeId: 'mcu', sagaId: 'multiverse-saga', phaseId: 'phase-6', canon: 'mcu-canon', animated: false,
     posterRef: null, backdropRef: null,

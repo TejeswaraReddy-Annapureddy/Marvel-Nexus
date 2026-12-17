@@ -38,12 +38,13 @@ export function topoOrder(
   ids: ReadonlySet<string>,
   index: Index,
   cmp: (a: string, b: string) => number,
+  prerequisites: (item: ContentItem) => string[] = allPrereqs,
 ): string[] {
   const indegree = new Map<string, number>();
   const dependents = new Map<string, string[]>();
   for (const id of ids) indegree.set(id, 0);
   for (const id of ids) {
-    for (const p of allPrereqs(index.get(id)!)) {
+    for (const p of prerequisites(index.get(id)!)) {
       if (!ids.has(p)) continue;
       indegree.set(id, indegree.get(id)! + 1);
       const list = dependents.get(p) ?? [];

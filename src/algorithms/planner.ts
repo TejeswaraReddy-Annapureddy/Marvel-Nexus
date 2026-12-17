@@ -10,7 +10,7 @@ import type {
   SkippedItem,
 } from '../types/planner';
 import { buildIndex, topoOrder, validateGraph } from './graph';
-import { itemMinutes, maxUnitMinutes, packDays } from './packer';
+import { itemMinutes, maxUnitMinutes, packDays, packFlexibleDays, unitsOf } from './packer';
 
 export const PREFERENCE_THRESHOLD: Record<PreferenceLevel, number> = {
   essential: 80,
@@ -35,7 +35,7 @@ export function priorityFromScore(score: number): Priority {
 
 interface Blocker { code: SkipCode; detail: string }
 
-function intrinsicBlocker(it: ContentItem, input: PlannerInput, perDay: number): Blocker | null {
+function intrinsicBlocker(it: ContentItem, input: PlannerInput, perDay: number, seen: readonly number[]): Blocker | null {
   if (it.releaseStatus !== 'released') return { code: 'unreleased', detail: it.releaseStatus === 'unknown' ? 'Release status is not confirmed.' : 'Not released yet.' };
   if (itemMinutes(it) === null) return { code: 'runtime-unknown', detail: 'No runtime on record.' };
   if (!input.include.animated && it.animated) return { code: 'category-excluded', detail: 'Animated content is excluded.' };
@@ -43,8 +43,8 @@ function intrinsicBlocker(it: ContentItem, input: PlannerInput, perDay: number):
   if (!input.include.legacy && (it.canon === 'legacy-universe' || it.canon === 'alternate-universe' || it.canon === 'disputed')) {
     return { code: 'category-excluded', detail: 'Legacy universes are excluded.' };
   }
-  if (!input.allowSplitAcrossDays && maxUnitMinutes(it) > perDay) {
-    return { code: 'exceeds-daily-limit', detail: `Longest sitting is ${maxUnitMinutes(it)} min, more than ${perDay} min per day. Allow splitting across days to include it.` };
+  if (!input.allowSplitAcrossDays && maxUnitMinutes(it, seen) > perDay) {
+    return { code: 'exceeds-daily-limit', detail: `Longest sitting is ${maxUnitMinutes(it, seen)} min, more than ${perDay} min per day. Allow splitting across days to include it.` };
   }
   return null;
 }
@@ -54,8 +54,18 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
   validateGraph(index);
 
   const watched = new Set(input.watchedIds);
-  const days = Math.max(0, Math.floor(input.totalDays));
-  const perDay = Math.max(0, Math.floor(input.minutesPerDay));
+  const seen: Record<string, readonly number[]> = Object.create(null);
+  for (const it of catalog) {
+    if (it.contentType !== 'season' || watched.has(it.id)) continue;
+    const episodes = input.episodesWatched?.[it.id] ?? [];
+    if (!episodes.length) continue;
+    const units = unitsOf(it);
+    if (units.length && units.every(u => u.episode !== undefined && episodes.includes(u.episode))) watched.add(it.id);
+    else seen[it.id] = episodes;
+  }
+  const finite = (n: number) => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  const days = finite(input.totalDays);
+  const perDay = finite(input.minutesPerDay);
   const budget = days * perDay;
   const threshold = PREFERENCE_THRESHOLD[input.preference];
 
@@ -68,12 +78,13 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
     const s = baseScore(it);
     return s > 0 && isBoosted(it) ? Math.min(100, s + FAVORITE_BOOST) : s;
   };
-  const minutesOf = (id: string): number => itemMinutes(get(id)) ?? 0;
+  const minutesOf = (id: string): number => unitsOf(get(id), seen[id]).reduce((n,u) => n + u.minutes, 0);
   const isTarget = (id: string): boolean => id === input.targetItemId;
 
+  const excluded = new Set(input.excludedIds);
   const intrinsic = new Map<string, Blocker>();
   for (const it of catalog) {
-    const b = intrinsicBlocker(it, input, perDay);
+    const b: Blocker | null = excluded.has(it.id) ? { code: 'user-excluded', detail: 'Marked as skipped in your watch history.' } : intrinsicBlocker(it, input, input.flexibleDays ? budget : perDay, seen[it.id] ?? []);
     if (b) intrinsic.set(it.id, b);
   }
 
@@ -124,7 +135,19 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
 
   // --- Selection ---
   let chosen = new Set<string>();
+  const protectedIds = new Set<string>();
   if (budget > 0) {
+    // Editorial core for Avengers event catch-up, subject to filters and actual packing.
+    if (input.targetId === 'doomsday' || input.targetId === 'secret-wars') {
+      for (const id of ['the-avengers-2012', 'avengers-infinity-war-2018', 'avengers-endgame-2019']) {
+        if (!candidates.includes(id)) continue;
+        const trial = new Set([...chosen, ...missingOf(id, chosen)]);
+        if (costOfSet(trial) <= budget) {
+          chosen = trial;
+          for (const member of trial) protectedIds.add(member);
+        }
+      }
+    }
     for (const tier of TIERS) {
       const pool = candidates.filter((id) => priorityFromScore(score(get(id))) === tier);
       for (;;) {
@@ -155,6 +178,7 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
       const base = valueOfSet(chosen);
       let next: Set<string> | null = null;
       search: for (const x of leavesOf(chosen)) {
+        if (protectedIds.has(x)) continue;
         const without = new Set(chosen);
         without.delete(x);
         const xRank = tierRank(priorityFromScore(score(get(x))));
@@ -181,24 +205,24 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
     }
     return dateKey(a).localeCompare(dateKey(b)) || a.localeCompare(b);
   };
-  const orderOf = (set: ReadonlySet<string>): string[] => topoOrder(set, index, cmp);
+  const orderOf = (set: ReadonlySet<string>): string[] => topoOrder(set, index, cmp, input.order === 'chronological' ? it => it.prerequisiteIds : undefined);
 
   const fragmentationDrops = new Set<string>();
   let ordered = orderOf(chosen);
-  let packed = packDays(ordered.map(get), perDay, input.allowSplitAcrossDays);
+  let packed = (input.flexibleDays ? packFlexibleDays(ordered.map(get), days, seen) : packDays(ordered.map(get), perDay, input.allowSplitAcrossDays, seen));
   while (packed.length > days && chosen.size > 0) {
     const leaves = ordered.filter((x) => !ordered.some((y) => y !== x && get(y).prerequisiteIds.includes(x)));
     // Drop the lowest-value leaf; on ties drop the one that appears latest.
     let victim = leaves[0]!;
     for (const l of leaves) {
-      const lv = valueOf(l);
-      const vv = valueOf(victim);
+      const lv = valueOf(l) + (protectedIds.has(l) ? 10000 : 0);
+      const vv = valueOf(victim) + (protectedIds.has(victim) ? 10000 : 0);
       if (lv < vv - EPS || (Math.abs(lv - vv) <= EPS && ordered.indexOf(l) > ordered.indexOf(victim))) victim = l;
     }
     chosen.delete(victim);
     fragmentationDrops.add(victim);
     ordered = orderOf(chosen);
-    packed = packDays(ordered.map(get), perDay, input.allowSplitAcrossDays);
+    packed = (input.flexibleDays ? packFlexibleDays(ordered.map(get), days, seen) : packDays(ordered.map(get), perDay, input.allowSplitAcrossDays, seen));
   }
 
   // --- Result assembly ---
@@ -244,7 +268,8 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
     } else if (fragmentationDrops.has(it.id)) push('time-fragmentation', 'Dropped because whole titles could not be packed into the available days. Allow splitting across days to keep it.');
     else {
       const cost = costOfSet(missingOf(it.id, chosen));
-      push('not-enough-time', `Needs ${cost} min including prerequisites; ${Math.max(0, remaining)} min left.`);
+      if (cost <= remaining) push('time-fragmentation', 'Not selected within the available daily schedule and priority constraints. Try splitting or a larger budget.');
+      else push('not-enough-time', `Needs ${cost} min including prerequisites; ${Math.max(0, remaining)} min left.`);
     }
   }
 
@@ -261,13 +286,14 @@ export function generatePlan(catalog: readonly ContentItem[], input: PlannerInpu
   }
 
   // Coverage over titles scoring at least 50, weighted by score. Watched titles count as covered.
-  const relevant = catalog.filter((it) => !isTarget(it.id) && score(it) >= 50);
+  const relevant = catalog.filter((it) => !isTarget(it.id) && score(it) >= 50 && it.releaseStatus === 'released' && itemMinutes(it) !== null);
   const covered = (it: ContentItem): boolean => chosen.has(it.id) || watched.has(it.id);
   const totalScore = relevant.reduce((s, it) => s + score(it), 0);
   const coveredScore = relevant.filter(covered).reduce((s, it) => s + score(it), 0);
   const essential = relevant.filter((it) => score(it) >= 80);
 
   const warnings: string[] = [];
+  if (budget > 0 && !input.allowSplitAcrossDays && ordered.length === 0 && skipped.some((s) => s.code === 'exceeds-daily-limit')) warnings.push('Nothing fits the daily limit. Allow splitting across days or increase your daily viewing time.');
   if (budget === 0) warnings.push('No viewing time is available, so nothing was scheduled.');
   const omittedEssential = essential.filter((it) => !covered(it));
   if (omittedEssential.length > 0) {

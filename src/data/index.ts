@@ -1,9 +1,11 @@
 import type { ContentItem } from '../types/content';
 import { CONTENT } from './content';
+import { EXPANSION } from './expansion';
 import { MCU_FILMS_MORE, MCU_TV } from './mcu-more';
 import { FOX_XMEN, OTHER_FILMS, SPIDER_MAN, TELEVISION } from './legacy';
 import { CHRONOLOGY } from './chronology';
 import { DOOMSDAY_SCORES, STORYLINE_NOTE } from './doomsday';
+import { SECRET_WARS_SCORES } from './secret-wars';
 import { PREREQ_OVERRIDES } from './prereqs';
 import { ROADMAPS, TIERS, TIER_LABEL, select } from './roadmaps';
 
@@ -31,8 +33,14 @@ function finalize(raw: ContentItem[]): ContentItem[] {
     if (!it) throw new Error(`Doomsday scores reference unknown id "${id}"`);
     const rel = { score, note: STORYLINE_NOTE[tag] };
     it.relevance['doomsday'] = rel;
-    it.relevance['secret-wars'] = rel;
+
   }
+  for (const { id, score, note } of SECRET_WARS_SCORES) {
+    const it = byId.get(id);
+    if (!it) throw new Error(`Secret Wars scores reference unknown id ${id}`);
+    it.relevance['secret-wars'] = { score, note };
+  }
+
   for (const rm of ROADMAPS) {
     if (rm.mode !== 'lists') continue;
     for (const tier of TIERS) {
@@ -46,7 +54,7 @@ function finalize(raw: ContentItem[]): ContentItem[] {
 }
 
 export const CATALOG: ContentItem[] = finalize([
-  ...CONTENT, ...MCU_FILMS_MORE, ...MCU_TV, ...FOX_XMEN, ...SPIDER_MAN, ...OTHER_FILMS, ...TELEVISION,
+  ...CONTENT, ...MCU_FILMS_MORE, ...MCU_TV, ...FOX_XMEN, ...SPIDER_MAN, ...OTHER_FILMS, ...TELEVISION, ...EXPANSION,
 ]);
 
 export const CATALOG_BY_ID: ReadonlyMap<string, ContentItem> = new Map(CATALOG.map((i) => [i.id, i]));

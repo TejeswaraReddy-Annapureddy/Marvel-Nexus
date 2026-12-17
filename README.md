@@ -2,95 +2,87 @@
 
 *Every Universe. Every Story. One Destination.*
 
-An **unofficial, fan-made** Marvel watchlist planner and multiverse explorer. Marvel Nexus is not affiliated with or endorsed by Marvel, Disney, Sony or any other rights holder. It hosts no video, links to no streams and ships no third-party artwork.
+An **unofficial, fan-made** Marvel watchlist planner and multiverse explorer. Configured public origin: https://marvel-nexus-psi.vercel.app
+
+Marvel Nexus is not affiliated with or endorsed by Marvel, Disney, Sony or any other rights holder. It hosts no video and links to no streams. Artwork, synopses and cast data come from TMDB at runtime; the official TMDB attribution logo is included. See [the release handover](LAUNCH_HANDOVER.md) before staging or deployment.
 
 ## Features
 
-- **Doomsday planner**: pick a goal and your time (5, 10, 20, 30 hours or any amount). The planner adds required prerequisites, treats recommended background as cuttable, and explains every title it picked or skipped.
-- **Quick history presets**: completely new, watched the Infinity Saga, watched the entire MCU, watched MCU but not X-Men, or custom (your Library). No need to tick dozens of old films.
-- **Favourites**: boost your favourite universes and characters among titles that already score for the goal.
-- **12 roadmaps** with Essential / Recommended / Ultimate levels, progress tracking, copy, share, print and "plan this roadmap".
-- **MCU timeline**: by phase (starting with Iron Man, 2008), release order, story order and recommended order.
-- **Universe collections** with completion percentages, checklists and a connection map that separates confirmed, disputed and unestablished links.
-- **Library**: search, filters (universe, phase, type, canon, year, status), poster-grid and list views, typographic poster fallback.
-- **Progress** saved in `localStorage`, keyed by stable IDs; export/import JSON; reset with confirmation.
-- Dark cinematic theme (light mode available), reduced-motion support, keyboard-accessible dialogs, responsive navigation.
+- **Secret Wars planner** with five steps including viewing depth. Pick a goal, your viewing history (presets), your time (5, 10, 20, 30 hours or any amount) and style. The tested scheduling algorithm adds required prerequisites, treats recommended background as cuttable and explains every title picked or skipped. Day-by-day schedules show posters and checklists. Copy, share, print, JSON export, save and Instagram-sized messages are preserved.
+- **12 roadmaps** with Essential / Recommended / Ultimate levels, progress, copy, share and print.
+- **MCU timeline** by phase (from Iron Man, 2008), release order, story order and recommended order, with posters and watched indicators.
+- **Universe collections** with artwork, completion percentages, checklists and an interactive connection map separating confirmed, disputed and unestablished links.
+- **Library**: real posters (when TMDB is configured), search, filters (universe, phase, type, canon, year, Doomsday priority, status), sorting, hover quick-status, grid and list views.
+- **Title pages** (`/title/:id`): backdrop, curated facts vs TMDB facts, roadmap priorities, prerequisites, TMDB synopsis (behind a spoiler reveal) and top-billed cast.
+- Progress in `localStorage` (stable IDs, export/import, reset), dark theme with optional light mode, reduced-motion support, SEO titles and Open Graph tags.
 
 ## Setup
 
-Requires Node 18 or newer.
+Use Node 22.12+ or a current supported LTS. Keep browser configuration limited to the project URL and publishable key. Use the isolated staging launcher described in the handover.
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173
+npm run dev          # http://localhost:5173 (typographic posters; /api needs `vercel dev`)
 npm test             # Vitest
-npm run typecheck
-npm run build        # outputs dist/
-npm run preview
+npm run typecheck    # includes api/
+npm run build
 ```
+
+To run the API locally: `npm i -g vercel`, put `TMDB_READ_ACCESS_TOKEN=...` in `.env.local`, then `vercel dev`.
+
+## TMDB configuration
+
+1. In Vercel: Project > Settings > Environment Variables, add `TMDB_READ_ACCESS_TOKEN` (your TMDB v4 *API Read Access Token*) for Production and Preview. Redeploy.
+2. Do **not** create any `VITE_` variable for it. Only `api/*` reads it, on the server. A test fails if browser code references it.
+3. Preserve the [official attribution logo](https://www.themoviedb.org/about/logos-attribution) and notice in the footer and credits.
+4. Optional: `TMDB_READ_ACCESS_TOKEN=... npm run tmdb:verify` checks every id in `src/data/tmdb-ids.ts` against TMDB. `npm run tmdb:suggest "Title" 2026` prints search candidates for you to review and add by hand.
+
+### How the integration works
+
+- `GET /api/titles?chunk=N` returns posters, backdrops, synopses, dates and runtimes for a fixed group of 12 titles. Chunks are deterministic, so Vercel's CDN caches each URL (`s-maxage=86400, stale-while-revalidate=604800`). `GET /api/title?id=<content id>` adds top-billed cast.
+- **Explicit ids only.** `src/data/tmdb-ids.ts` maps each stable content id to a TMDB id. Clients never send TMDB ids or paths; only whitelisted ids and chunk numbers are accepted, and upstream paths are built server-side.
+- **Wrong-id guard.** Each mapping records the expected title and year. If TMDB returns something different, artwork is withheld (`status: "mismatch"`) and the typographic fallback is shown.
+- Caching and limits: per-instance TTL cache with in-flight de-duplication, a 6 s upstream timeout, 5 concurrent upstream calls, and a best-effort per-IP limit (40 requests/minute per instance). The browser caches chunks for 24 h and remembers "unavailable" for 10 minutes.
+- Without a token or when TMDB is down, the API answers `available: false` and the site uses typographic posters. Nothing breaks.
+- TMDB data never overwrites curated chronology, prerequisites, runtimes or roadmap scores. TMDB's runtime is shown beside the curated one.
+- Future unmapped titles use the typographic fallback.
 
 ## Deployment (Vercel)
 
-1. Push the repository to GitHub.
-2. In Vercel choose **Add New > Project**, import the repo. The Vite preset is detected: build command `npm run build`, output directory `dist`.
-3. Deploy. `vercel.json` rewrites all routes to `index.html` so deep links such as `/roadmaps/doomsday` work.
-
-No environment variables or credentials are needed. Do not put private keys in `VITE_` variables: they are embedded in the public bundle.
-
-## Screenshots
-
-Run `npm run dev` and capture these pages at about 1280 px and 390 px wide, then save them under `docs/screenshots/` and reference them here: Home, Timeline, Universes, a Roadmap, Library (grid), Planner with a generated Doomsday plan.
+Build dist with the Vite preset. scripts/pageMetadata.ts produces clean URL pages, social metadata, sitemap and 404.html. vercel.json enforces CSP. Confirm real HTTP status, OAuth callbacks, headers and artwork on an approved preview before launch.
 
 ## Architecture
 
 ```
+api/          titles.ts, title.ts (Vercel functions) · _lib/tmdb.ts (client, guard, cache, limits, handlers)
 src/
-  algorithms/  graph.ts (validation, topological order) · packer.ts (day packing) · planner.ts (selection)
-               order.ts (release / story / recommended order) · roadmap.ts (tier resolution)
-  data/        factory.ts + franchise files (content, mcu-more, legacy) · index.ts builds CATALOG
-               doomsday.ts (editorial scores) · prereqs.ts · chronology.ts · roadmaps.ts · presets.ts · connections.ts · meta.ts
-  types/       ContentItem, progress and planner types
-  components/  ui, Poster (typographic fallback), ConnectionMap, ConfirmDialog
-  pages/       Home, Timeline, Universes, UniverseDetail, Roadmaps, RoadmapDetail, Library, Planner
-  context/ hooks/ utils/ config/ tests/
+  algorithms/ graph · packer · planner · order · roadmap
+  data/       catalog + editorial data · tmdb-ids.ts · art.ts · roadmaps.ts · presets.ts · connections.ts
+  services/   tmdb.ts (browser fetch + cache)
+  context/    ProgressContext · TmdbContext (lazy, chunked loading)
+  components/ PosterImage (skeleton, lazy, fallback) · Poster · Art · QuickStatus · ConnectionMap · ui
+  pages/      Home · Timeline · Universes · UniverseDetail · Roadmaps · RoadmapDetail · Library · TitleDetail · Planner
+  tests/      planner, catalog, progress, share, tmdb
+scripts/      tmdb-check.mjs
 ```
-
-Content, roadmap definitions and user progress are separate. Everything below `src/pages` is framework-free logic, so a Spring Boot + PostgreSQL backend can later replace `src/data`.
-
-Poster integration: implement `PosterProvider` in `src/config/posters.ts` (for example a serverless proxy for TMDB with its attribution) and fill `posterRef`. Until then every title uses an original typographic fallback.
 
 ## Planner algorithm
 
-1. **Eligibility**: drops unreleased titles, unknown runtimes, excluded categories (animated, series, legacy/disputed universes) and titles longer than a day when splitting is off.
-2. **Hard vs soft prerequisites**: hard prerequisites (for example Infinity War before Endgame) are always added. Soft prerequisites are recommended background used only for ordering, so they never make a plan more expensive.
-3. **Tiers**: Essential (score 80+), Recommended (50+), Optional. Depth picks the cut-off.
-4. **Selection**: within each tier, repeatedly add the title whose missing bundle (itself plus unwatched hard prerequisites) has the best score per minute and still fits the budget. A bounded swap search then replaces single titles with better-value bundles without trading down a tier.
-5. **Ordering and packing**: topological order (release or story order), packed into days without reordering. If whole titles cannot fit the days available, the lowest-value leaf is dropped and reported.
+Eligibility filters, then hard prerequisites (always added) versus soft prerequisites (ordering only). Tiers: Essential 80+, Recommended 50+, Optional. Within each tier the planner picks the title whose missing bundle has the best score per minute and fits the budget, then runs a bounded swap search that never trades down a tier. Days are packed without reordering; if whole titles cannot fit, the lowest-value leaf is dropped and reported. It never exceeds the budget and never silently drops a required prerequisite. It is a **heuristic, not guaranteed optimal**. Scores are editorial and never claim that a character or story appears in an unreleased film.
 
-It never exceeds the time budget and never silently drops a required prerequisite. It is a **heuristic, not guaranteed optimal** (precedence-constrained knapsack is NP-hard). Relevance scores are editorial and do not claim that any character or story appears in an unreleased film.
+## Data honesty
 
-## Data sources and honesty
-
-- 127 titles: MCU films and Disney+ series, 13 Fox X-Men films, Raimi and Amazing Spider-Man films, Sony's Spider-Man Universe, Spider-Verse, Fantastic Four, Blade, Ghost Rider, Punisher and other legacy films, Agents of S.H.I.E.L.D., Agent Carter and the Netflix Defenders series.
-- Release dates and film runtimes come from widely published listings (training knowledge) and are **not individually verified** (`lastVerified: null`, shown as "unverified").
-- **Series runtimes are estimates** (episodes x an assumed average) and shown with ≈.
-- Checked against sources on 2026-12-12: Avengers: Doomsday (US 2026-12-18, UK 2026-12-16; about 165 min is a press report), Spider-Man: Brand New Day (2026-07-31; about 150 min from listings), Wonder Man (2026-01-27) and Daredevil: Born Again season 2 (2026-03-04). Source URLs are in each record.
-- Chronology, prerequisites, phase grouping by release date, relevance scores and roadmap tiers are editorial judgments.
+- 136 titles. Film dates and runtimes are from widely published listings and are **not individually verified** (`lastVerified: null`, shown as "unverified"). Some series runtimes are estimates (shown with ≈).
+- Checked against sources on 2026-12-12: Avengers: Doomsday, Spider-Man: Brand New Day, Wonder Man, Daredevil: Born Again season 2. Source links are in each record.
+- Chronology, prerequisites, phase grouping, relevance scores and roadmap levels are editorial recommendations.
 
 ## Known limitations
 
-- `npm install`, the production build and real Vitest have **not been run** . The logic and tests were type-checked and run in a network-less sandbox; the React files were type-checked only against stand-in library types. Expect to fix small issues on the first real build.
-- No licensed posters, so cards use the typographic fallback.
-- Synopses are mostly one-line placeholders; character tags are partial, so character favourites match only tagged titles.
-- VisionQuest, X-Men '97 season 2, Your Friendly Neighborhood Spider-Man season 2 and the Punisher special have uncertain dates or no runtime and are excluded from plans.
-- Daredevil: Born Again season 2 has no episode count or runtime on record.
-- Episode-level tracking and the "priority" library filter are not implemented.
-- Sharing uses plain text and public roadmap URLs only; plans are not shareable by link.
-
-## Roadmap
-
-Verify runtimes against an official source and set `lastVerified`; licensed poster provider; episode tracking; character journeys; Spring Boot + PostgreSQL backend for accounts and sync.
+- Mappings are checked against TMDB. Credits, rights and production use still require review.
+- Rate limiting is per serverless instance, not global.
+- Synopses are mostly placeholders; TMDB overviews are hidden until revealed because they can contain spoilers.
+- Episodes are tracked where counts are known. Unknown durations stay outside generated schedules. Guest data stays local. Account sync needs both reviewed migrations.
 
 ## License
 
-MIT for original source code only (`LICENSE`). Marvel names, characters and artwork belong to their owners.
+MIT for original source code only (`LICENSE`). Marvel names, characters and artwork belong to their owners. TMDB data and images are subject to TMDB's terms.

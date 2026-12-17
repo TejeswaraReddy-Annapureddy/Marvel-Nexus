@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://marvel-nexus-psi.vercel.app/sitemap.xml

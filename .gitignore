@@ -5,3 +5,8 @@ dist
 .vercel
 *.log
 .DS_Store
+
+.vercel
+.env*
+
+/.phase1-recovery-af7b232/

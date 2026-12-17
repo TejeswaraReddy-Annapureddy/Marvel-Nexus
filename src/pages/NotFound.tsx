@@ -1,6 +1,8 @@
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { Link } from 'react-router-dom';
 
 export default function NotFound() {
+  useDocumentMeta('Page not found','Find your way back to the Marvel Nexus library.');
   return (
     <div>
       <h1 className="font-display text-4xl font-extrabold">Page not found</h1>

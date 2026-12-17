@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { releaseOrder } from '../algorithms/order';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, ItemRow, ProgressBar, universeName } from '../components/ui';
+import { EarthLabel } from '../components/EarthLabel';
 import { useProgress } from '../context/ProgressContext';
 import { CATALOG } from '../data';
 import { CONNECTIONS } from '../data/connections';
 import { UNIVERSES } from '../data/meta';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { computeStats } from '../utils/progress';
 import { formatMinutes } from '../utils/time';
 
@@ -15,6 +17,7 @@ export default function UniverseDetail() {
   const { state, setManyStatus } = useProgress();
   const [confirm, setConfirm] = useState(false);
   const universe = UNIVERSES.find((u) => u.id === id);
+  useDocumentMeta(universe ? universe.name : 'Universe not found', universe ? `Checklist and completion tracking for ${universe.name}.` : 'Marvel Nexus universe');
   if (!universe) return <EmptyState title="Universe not found" body="That collection does not exist." to="/universes" action="All universes" />;
 
   const items = releaseOrder(CATALOG.filter((i) => i.universeId === id));
@@ -27,6 +30,7 @@ export default function UniverseDetail() {
       <div>
         <Link to="/universes" className="text-sm text-crimson underline">All universes</Link>
         <h1 className="mt-2 font-display text-4xl font-extrabold">{universe.name}</h1>
+        <EarthLabel id={universe.id} detail/>
       </div>
 
       <div className="rounded-lg border border-edge bg-panel p-5">

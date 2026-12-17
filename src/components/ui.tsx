@@ -5,8 +5,9 @@ import { useProgress } from '../context/ProgressContext';
 import { PHASES, UNIVERSES } from '../data/meta';
 import type { ContentItem, ContentType } from '../types/content';
 import type { WatchStatus } from '../types/progress';
-import { STATUS_LABEL, WATCH_STATUSES, statusOf } from '../utils/progress';
+import { allowedStatus, STATUS_LABEL, WATCH_STATUSES, statusOf } from '../utils/progress';
 import { formatMinutes } from '../utils/time';
+import { PosterImage } from './PosterImage';
 
 export const universeName = (id: string): string => UNIVERSES.find((u) => u.id === id)?.name ?? id;
 export const phaseName = (id: string | null): string | null => PHASES.find((p) => p.id === id)?.name ?? null;
@@ -19,10 +20,9 @@ export function runtimeLabel(it: ContentItem): string {
 }
 
 /** One-line spoiler-free summary: year, type, runtime and data flags. */
-export function itemMeta(it: ContentItem): string {
-  const parts = [String(it.releaseYear ?? 'TBA'), TYPE_LABEL[it.contentType], runtimeLabel(it)];
+export function itemMeta(it: ContentItem, dateLabel = String(it.releaseYear ?? 'TBA')): string {
+  const parts = [dateLabel, TYPE_LABEL[it.contentType], runtimeLabel(it)];
   if (it.releaseStatus !== 'released') parts.push(it.releaseStatus === 'unknown' ? 'status unconfirmed' : it.releaseStatus);
-  else if (it.lastVerified === null && it.runtimeConfidence !== 'estimated') parts.push('unverified');
   return parts.join(' · ');
 }
 
@@ -44,7 +44,7 @@ export function StatusSelect({ id, title }: { id: string; title: string }) {
         onChange={(e) => setStatus(id, e.target.value as WatchStatus)}
         className="w-full rounded border border-edge bg-panel px-2 py-1.5 text-ink"
       >
-        {WATCH_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+        {WATCH_STATUSES.filter(s=>allowedStatus(id,s)).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
       </select>
     </label>
   );
@@ -52,10 +52,11 @@ export function StatusSelect({ id, title }: { id: string; title: string }) {
 
 export function ItemRow({ item, tag, note }: { item: ContentItem; tag?: string; note?: string }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="w-12 shrink-0"><PosterImage item={item} sizes="48px" /></div>
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
-          {item.title}
+          <Link to={`/title/${item.id}`} className="hover:text-crimson">{item.title}</Link>
           {tag && <span className="ml-2 rounded border border-crimson px-1.5 py-0.5 align-middle text-xs font-normal text-crimson">{tag}</span>}
         </p>
         <p className="text-sm text-mute">{itemMeta(item)}</p>

@@ -10,7 +10,7 @@ export function itemMinutes(item: ContentItem): number | null {
 }
 
 /** Scheduling units: one per episode for seasons, one per title otherwise. */
-export function unitsOf(item: ContentItem): { minutes: number; episode?: number }[] {
+function allUnits(item: ContentItem): { minutes: number; episode?: number }[] {
   if (item.episodeRuntimes?.length) {
     return item.episodeRuntimes.map((minutes, i) => ({ minutes, episode: i + 1 }));
   }
@@ -24,8 +24,12 @@ export function unitsOf(item: ContentItem): { minutes: number; episode?: number 
   return [{ minutes: total }];
 }
 
-export function maxUnitMinutes(item: ContentItem): number {
-  return Math.max(0, ...unitsOf(item).map((u) => u.minutes));
+export function unitsOf(item: ContentItem, seen: readonly number[] = []): { minutes: number; episode?: number }[] {
+  return allUnits(item).filter(u => u.episode === undefined || !seen.includes(u.episode));
+}
+
+export function maxUnitMinutes(item: ContentItem, seen: readonly number[] = []): number {
+  return Math.max(0, ...unitsOf(item, seen).map((u) => u.minutes));
 }
 
 /**
@@ -33,7 +37,7 @@ export function maxUnitMinutes(item: ContentItem): number {
  * Without splitting, a unit that does not fit starts a new day. With splitting,
  * a unit may continue on the next day.
  */
-export function packDays(items: readonly ContentItem[], minutesPerDay: number, allowSplit: boolean): DayPlan[] {
+export function packDays(items: readonly ContentItem[], minutesPerDay: number, allowSplit: boolean, seen: Readonly<Record<string, readonly number[]>> = {}): DayPlan[] {
   const days: DayPlan[] = [];
   const startDay = (): DayPlan => {
     const day: DayPlan = { day: days.length + 1, entries: [], minutes: 0 };
@@ -44,7 +48,7 @@ export function packDays(items: readonly ContentItem[], minutesPerDay: number, a
   let cur = startDay();
 
   for (const item of items) {
-    for (const unit of unitsOf(item)) {
+    for (const unit of unitsOf(item, seen[item.id])) {
       const base = { itemId: item.id, title: item.title, ...(unit.episode ? { episode: unit.episode } : {}) };
       if (!allowSplit) {
         if (cur.minutes > 0 && cur.minutes + unit.minutes > minutesPerDay) cur = startDay();
@@ -67,4 +71,16 @@ export function packDays(items: readonly ContentItem[], minutesPerDay: number, a
     }
   }
   return days.filter((d) => d.entries.length > 0);
+}
+
+/** Find the smallest whole-unit daily ceiling that fits the available days. */
+export function packFlexibleDays(items: readonly ContentItem[], days: number, seen: Readonly<Record<string, readonly number[]>> = {}): DayPlan[] {
+  if (days <= 0 || !items.length) return [];
+  let low = Math.max(1, ...items.map(item => maxUnitMinutes(item, seen[item.id])));
+  let high = Math.max(low, items.reduce((sum, item) => sum + unitsOf(item, seen[item.id]).reduce((n,u) => n + u.minutes, 0), 0));
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (packDays(items, mid, false, seen).length <= days) high = mid; else low = mid + 1;
+  }
+  return packDays(items, low, false, seen);
 }

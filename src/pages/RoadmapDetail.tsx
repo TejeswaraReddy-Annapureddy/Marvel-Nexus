@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { BackdropImage } from '../components/PosterImage';
 import { EmptyState, ItemRow, ProgressBar, runtimeLabel } from '../components/ui';
 import { useProgress } from '../context/ProgressContext';
 import { CATALOG_BY_ID } from '../data';
+import { ROADMAP_ART } from '../data/art';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { TIERS, TIER_LABEL, getRoadmap, type Tier } from '../data/roadmaps';
 import { computeStats } from '../utils/progress';
 import { copyText, shareText } from '../utils/share';
@@ -17,6 +20,7 @@ export default function RoadmapDetail() {
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const rm = getRoadmap(id);
+  useDocumentMeta(rm ? rm.title : 'Roadmap not found', rm ? rm.blurb : 'Marvel Nexus roadmap');
   if (!rm) return <EmptyState title="Roadmap not found" body="That roadmap does not exist." to="/roadmaps" action="All roadmaps" />;
 
   const requested = params.get('tier');
@@ -37,14 +41,19 @@ export default function RoadmapDetail() {
 
   return (
     <div className="space-y-8">
-      <div className="no-print">
-        <Link to="/roadmaps" className="text-sm text-crimson underline">All roadmaps</Link>
-        <h1 className="mt-2 font-display text-4xl font-extrabold">{rm.title}</h1>
-        <p className="mt-1 text-mute">{rm.blurb}</p>
-        {target && target.releaseStatus !== 'released' && (
-          <p className="mt-2 text-sm">{target.title} is not released yet{target.releaseDate ? ` (scheduled ${target.releaseDate})` : ''}, so it is not in this list.</p>
-        )}
-      </div>
+      <header className="no-print relative -mx-5 overflow-hidden border-y border-edge sm:mx-0 sm:rounded-xl sm:border">
+        <div className="art-fallback absolute inset-0" aria-hidden />
+        {ROADMAP_ART[rm.id] && <BackdropImage contentId={ROADMAP_ART[rm.id]!} size="w1280" />}
+        <div className="hero-scrim absolute inset-0" aria-hidden />
+        <div className="relative px-6 pb-8 pt-20 sm:px-10">
+          <Link to="/roadmaps" className="text-sm text-crimson underline">All roadmaps</Link>
+          <h1 className="mt-2 font-display text-5xl font-extrabold uppercase leading-none sm:text-6xl">{rm.title}</h1>
+          <p className="mt-2 max-w-2xl text-ink/80">{rm.blurb}</p>
+          {target && target.releaseStatus !== 'released' && (
+            <p className="mt-2 text-sm">{target.title} is not released yet{target.releaseDate ? ` (scheduled ${target.releaseDate})` : ''}, so it is not in this list.</p>
+          )}
+        </div>
+      </header>
 
       <div role="group" aria-label="Roadmap level" className="no-print flex flex-wrap gap-2">
         {TIERS.map((t) => (
@@ -74,7 +83,7 @@ export default function RoadmapDetail() {
       <div className="no-print flex flex-wrap gap-3">
         <Link to={`/planner?target=${rm.id}`} className="rounded bg-crimson px-4 py-2 font-semibold text-white">Plan this roadmap</Link>
         <button type="button" className="rounded border border-edge px-4 py-2" onClick={async () => setNote((await copyText(text)) ? 'Copied as plain text.' : 'Copy failed.')}>Copy list</button>
-        <button type="button" className="rounded border border-edge px-4 py-2" onClick={async () => setNote((await shareText(rm.title, text)) ? 'Shared.' : (await copyText(text)) ? 'Sharing is unavailable here, so the list was copied.' : 'Sharing and copying both failed.')}>Share</button>
+        <button type="button" className="rounded border border-edge px-4 py-2" onClick={async () => { const shared = await shareText(rm.title, text); if(shared !== null) setNote(shared ? 'Shared.' : (await copyText(text)) ? 'Sharing is unavailable here, so the list was copied.' : 'Sharing and copying both failed.'); }}>Share</button>
         <button type="button" className="rounded border border-edge px-4 py-2" onClick={() => window.print()}>Print</button>
         {releasedIds.length > 0 && <button type="button" className="rounded border border-edge px-4 py-2" onClick={() => setConfirm(true)}>Mark level as watched</button>}
       </div>
