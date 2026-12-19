@@ -21,6 +21,8 @@ if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? '') || key === existing.VITE_
   throw Error('A distinct staging project and publishable key are required.');
 }
 const candidate = process.argv.includes('--candidate');
+const cloud = process.argv.includes('--cloud');
+const syncMode = cloud ? 'cloud' : 'local';
 const headers = Object.fromEntries(JSON.parse(readFileSync('vercel.json','utf8')).headers
   .filter(rule=>rule.source==='/(.*)').flatMap(rule=>rule.headers.map(({key,value})=>[key,value])));
 const config = {
@@ -28,12 +30,14 @@ const config = {
   plugins:[{
     name:'staging-banner',
     transformIndexHtml(html) {
-      return html.replace('<div id="root"', '<aside style="background:#ffdf80;color:#231a00;text-align:center;padding:6px;font-weight:700">STAGING · Test accounts only</aside><div id="root"').replace('Test accounts only',candidate ? '136 titles | Test accounts only' : 'Test accounts only');
+      const label = candidate ? `136 titles · ${syncMode.toUpperCase()} | Test accounts only` : `${syncMode.toUpperCase()} | Test accounts only`;
+      return html.replace('<div id="root"', `<aside style="background:#ffdf80;color:#231a00;text-align:center;padding:6px;font-weight:700">STAGING · ${label}</aside><div id="root"`);
     },
   }],
   define:{
     'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(url),
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(key),
+    'import.meta.env.VITE_ACCOUNT_SYNC_MODE':JSON.stringify(syncMode),
   },
   build:{outDir:candidate ? 'node_modules/.nexus-staging-candidate' : 'node_modules/.nexus-staging-preview'},
   preview:{host:'127.0.0.1',port:43841,strictPort:true,headers},
@@ -46,7 +50,7 @@ const prohibited = Object.values(existing).filter(value=>value.length>=12 && val
 if (!bundle.includes(url) || !bundle.includes(key) || prohibited.some(value=>bundle.includes(value))) {
   throw Error('Staging build isolation failed. Preview stopped.');
 }
-console.log('Staging configuration isolated.');
+console.log(`Staging configuration isolated. Sync mode: ${syncMode}.`);
 if (process.argv.includes('--build-only')) process.exit(0);
 // Keep the TMDB token server-side. No other local credentials enter this handler.
 if (candidate && process.argv.includes('--artwork')) {

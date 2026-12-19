@@ -6,15 +6,33 @@ import { accountKey, exchange, readCache, reconcile, same, writeCache,
 import { emptyProgress } from '../utils/progress';
 
 class SessionRejected extends Error {}
+export class SyncValidationError extends Error {}
 export class StaleEdit extends Error {}
+
+export function classifyRpcError(
+  error: { code?: string; message?: string } | null | undefined,
+): 'session' | 'validation' | 'transient' {
+  if (!error) return 'transient';
+  if (error.code === 'P0001' && ['Account mismatch', 'Account unavailable'].includes(error.message ?? '')) {
+    return 'session';
+  }
+  if ((error.code === 'P0001' && ['Invalid plan', 'Invalid progress', 'Snapshot too large'].includes(error.message ?? ''))
+      || error.code === '23514') {
+    return 'validation';
+  }
+  return 'transient';
+}
+
 const rpcRequest: RequestSync = async (uid, revision, data) => {
   const { data: response, error } = await supabase!.rpc('nexus_sync', {
     expected_owner:uid, expected_revision:revision, proposed:data,
   }).abortSignal(AbortSignal.timeout(12000));
-  if (error?.code === 'P0001' && ['Account mismatch','Account unavailable'].includes(error.message)) {
-    throw new SessionRejected();
+  if (error) {
+    const kind = classifyRpcError(error);
+    if (kind === 'session') throw new SessionRejected();
+    if (kind === 'validation') throw new SyncValidationError(error.message || 'Invalid snapshot');
+    throw error;
   }
-  if (error) throw error;
   return response;
 };
 const request = guardAccountRequest(ACCOUNT_SYNC_MODE, rpcRequest);
@@ -41,8 +59,12 @@ export function useAccountSync(uid: string) {
   const [healthy,setHealthy] = useState(start.healthy);
   const [rejected,setRejected] = useState(false);
   const active = useRef(false);
+  const validationBlocked = useRef(false);
   const wake = useRef(() => {});
-  const syncNow = useCallback(() => wake.current(), []);
+  const syncNow = useCallback(() => {
+    validationBlocked.current = false;
+    wake.current();
+  }, []);
   const storageError = useCallback(() => {
     setHealthy(false);
     setStatus(unavailable);
@@ -68,6 +90,7 @@ export function useAccountSync(uid: string) {
         const local = change(latest.local);
         commit(resolution ? { revision:resolution.reply.revision, base:resolution.reply.data, local }
           : { ...latest, local });
+        validationBlocked.current = false;
         setStatus(ACCOUNT_SYNC_MODE === 'cloud' ? 'Changes pending' : localOnlyStatus);
         if (ACCOUNT_SYNC_MODE === 'cloud') syncNow();
         return true;
@@ -143,12 +166,15 @@ export function useAccountSync(uid: string) {
       } catch (error) {
         if (alive) {
           if (error instanceof SessionRejected) setRejected(true);
-          else if (network) setStatus('Sync failed. Check connection, account and cloud data. Local changes retained. Retrying automatically.');
+          else if (error instanceof SyncValidationError) {
+            validationBlocked.current = true;
+            setStatus(`Cloud sync rejected local data (${error.message}). Local changes retained. Export a backup before fixing or resetting.`);
+          } else if (network) setStatus('Sync failed. Check connection, account and cloud data. Local changes retained. Retrying automatically.');
           else storageError();
         }
       } finally {
         running = false;
-        if (alive && again) { again = false; queue(); }
+        if (alive && again && !validationBlocked.current) { again = false; queue(); }
       }
     }
     function changed(event: StorageEvent) {
@@ -156,22 +182,24 @@ export function useAccountSync(uid: string) {
       try {
         setCache(readCache(localStorage,uid));
         setConflict(undefined);
+        validationBlocked.current = false;
         setStatus('Checking cloud data…');
         queue();
       } catch { storageError(); }
     }
+    const autoQueue = () => { if (!validationBlocked.current) queue(); };
     wake.current = queue;
     queue();
-    const poll = window.setInterval(() => { if (!document.hidden) queue(); },30000);
-    window.addEventListener('online',queue);
-    window.addEventListener('focus',queue);
+    const poll = window.setInterval(() => { if (!document.hidden) autoQueue(); },30000);
+    window.addEventListener('online',autoQueue);
+    window.addEventListener('focus',autoQueue);
     window.addEventListener('storage',changed);
     return () => {
       alive = active.current = false;
       window.clearInterval(poll);
       window.clearTimeout(timer);
-      window.removeEventListener('online',queue);
-      window.removeEventListener('focus',queue);
+      window.removeEventListener('online',autoQueue);
+      window.removeEventListener('focus',autoQueue);
       window.removeEventListener('storage',changed);
     };
   },[uid,commit,storageError]);

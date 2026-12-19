@@ -11,7 +11,7 @@ function download(data:unknown) {
   link.href = url;
   link.download = 'marvel-nexus-account.json';
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 export function AccountPanel() {
@@ -46,18 +46,18 @@ export function AccountPanel() {
     setError('');
     let deleted = false;
     try {
-      const { data,error } = await supabase.rpc('nexus_delete',{expected_owner:uid,confirmation});
+      const { data,error } = await supabase.rpc('nexus_delete',{expected_owner:uid,confirmation}).abortSignal(AbortSignal.timeout(12000));
       if (error || data !== true) throw Error();
       deleted = true;
       for (const key of Object.keys(localStorage)) {
         if (key.startsWith(prefix(uid))) localStorage.removeItem(key);
       }
       const current = await supabase.auth.getSession();
-      if (mounted.current && current.data.session?.user.id === uid) await signOut();
+      if (current.data.session?.user.id === uid) await signOut();
     } catch {
-      setError(deleted ? 'Account deleted. Clear site data and close all tabs.' :
+      if (mounted.current) setError(deleted ? 'Account deleted. Clear site data and close all tabs.' :
         'Deletion unconfirmed. Check your connection and sign in again, then retry within ten minutes.');
-    } finally { setBusy(false); }
+    } finally { if (mounted.current) setBusy(false); }
   }
   return <section className="glass rounded-xl p-5 sm:p-7 space-y-3" aria-label="Account">
     <div className="flex items-center gap-3"><UserRound size={28}/><h2 className="font-display text-3xl font-semibold">{session ? 'Your account' : 'Your multiverse. Everywhere.'}</h2></div>

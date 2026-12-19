@@ -89,7 +89,7 @@ export function TmdbProvider({
         });
 
         const complete = Object.values(res.items).every(
-          (item) => item.status === 'ok'
+          (item) => item.status !== 'error'
         );
 
         if (complete) {

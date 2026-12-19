@@ -20,40 +20,69 @@ export interface Snapshot { owner: string; revision: string; data: Data }
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error('Invalid account data');
 }
-const str = (s: unknown) => typeof s === 'string' && s.length <= 4096;
-const date = (s: string) => str(s) && /^\d{4}-\d{2}-\d{2}T/.test(s) && Number.isFinite(Date.parse(s));
-const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
-const strings = (a: string[]) => Array.isArray(a) && a.every(str);
-const id = (s: string) => str(s) && CATALOG_BY_ID.has(s);
-const list = <T>(a: T[], valid: (x: T) => boolean) => Array.isArray(a) && a.every(valid);
+const str = (s: unknown, max = 4096) => typeof s === 'string' && s.length <= max;
+const nonEmpty = (s: unknown, max = 4096) => str(s, max) && (s as string).length > 0;
+const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const date = (s: unknown) => str(s) && /^\d{4}-\d{2}-\d{2}T/.test(s as string) && Number.isFinite(Date.parse(s as string));
+const planDate = (s: unknown) => nonEmpty(s, 80)
+  && /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(s as string)
+  && Number.isFinite(Date.parse(s as string));
+const intIn = (n: unknown, min: number, max: number) => typeof n === 'number' && Number.isSafeInteger(n) && n >= min && n <= max;
+const positive = (n: number) => intIn(n, 1, 5256000);
+const SKIP_CODES = new Set([
+  'not-enough-time','time-fragmentation','user-excluded','category-excluded',
+  'blocked-prerequisite','below-preference','already-watched','unreleased',
+  'runtime-unknown','exceeds-daily-limit',
+]);
+const id = (s: unknown) => nonEmpty(s, 256) && CATALOG_BY_ID.has(s as string);
+const list = <T>(a: unknown, max: number, valid: (x: T) => boolean) => Array.isArray(a) && a.length <= max && a.every(valid);
+const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
 
 export function validatePlan(value: unknown): Saved | null {
   if (value === null) return null;
-  const s = value as Saved;
-  check(date(s.savedAt) && str(s.title) && JSON.stringify(s).length <= 400000);
+  check(plainObject(value));
+  const s = value as unknown as Saved;
+  check(planDate(s.savedAt) && str(s.title) && utf8Bytes(JSON.stringify(s)) <= 400000);
+  check(plainObject(s.plan));
   const p = s.plan;
-  check(str(p.algorithm) && strings(p.warnings) && list(p.approximateIds, id));
-  check([p.budgetMinutes,p.scheduledMinutes,p.remainingMinutes,p.coverage.percent,
-    p.coverage.essentialCovered,p.coverage.essentialTotal].every(n => Number.isFinite(n) && n >= 0)
-    && p.coverage.percent <= 100);
-  check(list(p.items, i => id(i.id) && str(i.title) && positive(i.minutes) && str(i.reason)
+  check(plainObject(p.coverage));
+  check(nonEmpty(p.algorithm)
+    && list(p.warnings, 1000, w => nonEmpty(w))
+    && list(p.approximateIds, 10000, id));
+  check(intIn(p.budgetMinutes, 0, 5256000)
+    && intIn(p.scheduledMinutes, 0, 5256000)
+    && intIn(p.remainingMinutes, 0, 5256000)
+    && typeof p.coverage.percent === 'number' && Number.isFinite(p.coverage.percent)
+    && p.coverage.percent >= 0 && p.coverage.percent <= 100
+    && intIn(p.coverage.essentialCovered, 0, 1000000)
+    && intIn(p.coverage.essentialTotal, 0, 1000000)
+    && p.coverage.essentialCovered <= p.coverage.essentialTotal);
+  check(list(p.items, 10000, (i: Saved['plan']['items'][number]) => plainObject(i)
+    && id(i.id) && str(i.title) && positive(i.minutes) && str(i.reason)
     && ['direct','prerequisite','rewatch'].includes(i.kind)
     && ['essential','recommended','optional'].includes(i.priority)
     && (i.boosted === undefined || typeof i.boosted === 'boolean')));
-  check(list(p.skipped, i => id(i.id) && str(i.title) && str(i.code) && str(i.detail)));
-  check(list(p.incompleteSeries, i => str(i.seriesId) && strings(i.scheduled) && strings(i.missing)));
-  check(list(p.days, d => positive(d.day) && Number.isFinite(d.minutes) && d.minutes >= 0
-    && list(d.entries, e => id(e.itemId) && str(e.title) && positive(e.minutes)
-      && (e.episode === undefined || episodeNumbers(CATALOG_BY_ID.get(e.itemId)!).includes(e.episode))
-      && (e.part === undefined || (positive(e.part.index) && positive(e.part.of) && e.part.index <= e.part.of)))));
+  check(list(p.skipped, 10000, (i: Saved['plan']['skipped'][number]) => plainObject(i)
+    && id(i.id) && str(i.title) && nonEmpty(i.code, 64) && SKIP_CODES.has(i.code) && str(i.detail)));
+  check(list(p.incompleteSeries, 10000, (i: Saved['plan']['incompleteSeries'][number]) => plainObject(i)
+    && nonEmpty(i.seriesId, 256)
+    && list(i.scheduled, 10000, x => nonEmpty(x, 256))
+    && list(i.missing, 10000, x => nonEmpty(x, 256))));
+  check(list(p.days, 3650, (d: Saved['plan']['days'][number]) => plainObject(d)
+    && intIn(d.day, 1, 3650) && intIn(d.minutes, 0, 5256000)
+    && list(d.entries, 10000, (e: Saved['plan']['days'][number]['entries'][number]) => plainObject(e)
+      && id(e.itemId) && str(e.title) && positive(e.minutes)
+      && (e.episode === undefined || (intIn(e.episode, 1, 10000) && episodeNumbers(CATALOG_BY_ID.get(e.itemId)!).includes(e.episode)))
+      && (e.part === undefined || (plainObject(e.part) && intIn(e.part.index, 1, 10000) && intIn(e.part.of, 1, 10000) && e.part.index <= e.part.of)))));
+  check(p.days.every(d => d.entries.reduce((sum, e) => sum + e.minutes, 0) === d.minutes)
+    && p.days.reduce((sum, d) => sum + d.minutes, 0) === p.scheduledMinutes);
   if (p.schedule !== undefined) {
+    check(plainObject(p.schedule));
     const {mode,days,minutes,roadmapId} = p.schedule;
-    check((mode === 'whole' || mode === 'strict') && positive(days) && days <= 3650
-      && positive(minutes) && minutes <= 1440 && !!getRoadmap(roadmapId)
+    check((mode === 'whole' || mode === 'strict') && intIn(days, 1, 3650)
+      && intIn(minutes, 1, 1440) && nonEmpty(roadmapId, 256) && !!getRoadmap(roadmapId)
       && days * minutes === p.budgetMinutes && p.days.length <= days
-      && p.days.every((d,i)=>d.day === i+1 && (mode !== 'strict' || d.minutes <= minutes)
-        && d.entries.reduce((sum,e)=>sum+e.minutes,0) === d.minutes)
-      && p.days.reduce((sum,d)=>sum+d.minutes,0) === p.scheduledMinutes
+      && p.days.every((d,i)=>d.day === i+1 && (mode !== 'strict' || d.minutes <= minutes))
       && p.scheduledMinutes+p.remainingMinutes === p.budgetMinutes);
   }
   return s;
@@ -67,7 +96,7 @@ export function validateData(d: Data): Data {
     progress.entries[key]!.updatedAt = new Date(e.updatedAt).toISOString();
     if (e.episodesWatched !== undefined) {
       const valid = episodeNumbers(CATALOG_BY_ID.get(key)!);
-      check(list(e.episodesWatched, n => valid.includes(n))
+      check(list(e.episodesWatched, 10000, (n: number) => valid.includes(n))
         && new Set(e.episodesWatched).size === e.episodesWatched.length
         && (!e.episodesWatched.length || ['watching','watched'].includes(e.status)));
       if (!e.episodesWatched.length) delete progress.entries[key]!.episodesWatched;

@@ -131,7 +131,7 @@ export default function Planner() {
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ title: planTitle, plan }, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url; a.download = 'marvel-nexus-plan.json'; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = 'marvel-nexus-plan.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const save = async () => {
     if (!plan || (saved && !window.confirm(cloudAvailable

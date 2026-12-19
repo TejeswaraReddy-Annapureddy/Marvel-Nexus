@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CATALOG, CATALOG_BY_ID } from '../data';
 import { generatePlan } from '../algorithms/planner';
 import { guardAccountRequest, resolveAccountSyncMode } from '../config/accountSyncMode';
+import { classifyRpcError } from '../hooks/useAccountSync';
 import { accountKey, exchange, PLAN_KEY, prefix, readCache, reconcile, same, snapshot,
   validatePlan, writeCache, type Cache, type Data, type Saved } from '../utils/accountSync';
 import { mergeProgress, withTombstones } from '../utils/cloudProgress';
@@ -200,4 +201,47 @@ it('restores both classic and new schedules and rejects inconsistent budgets',()
   expect(()=>validatePlan(inflated)).toThrow();
   schedule.days = 1;
   expect(()=>validatePlan(next)).toThrow();
+});
+
+it('classifies RPC errors into session, validation, and transient categories',()=>{
+  expect(classifyRpcError({code:'P0001',message:'Account mismatch'})).toBe('session');
+  expect(classifyRpcError({code:'P0001',message:'Account unavailable'})).toBe('session');
+  expect(classifyRpcError({code:'P0001',message:'Invalid plan'})).toBe('validation');
+  expect(classifyRpcError({code:'P0001',message:'Invalid progress'})).toBe('validation');
+  expect(classifyRpcError({code:'P0001',message:'Snapshot too large'})).toBe('validation');
+  expect(classifyRpcError({code:'23514',message:'new row violates check constraint "bounded_snapshot"'})).toBe('validation');
+  expect(classifyRpcError({code:'08006',message:'connection failure'})).toBe('transient');
+  expect(classifyRpcError(null)).toBe('transient');
+});
+
+it('aligns saved-plan validation with SQL valid_saved_plan bounds',()=>{
+  const badCoverage = structuredClone(saved);
+  badCoverage.plan.coverage.essentialCovered = badCoverage.plan.coverage.essentialTotal + 1;
+  expect(()=>validatePlan(badCoverage)).toThrow();
+
+  const badLegacySum = structuredClone(saved);
+  badLegacySum.plan.scheduledMinutes += 1;
+  expect(()=>validatePlan(badLegacySum)).toThrow();
+
+  const floatMinutes = structuredClone(saved);
+  floatMinutes.plan.budgetMinutes = 90.5;
+  expect(()=>validatePlan(floatMinutes)).toThrow();
+
+  const badSkipCode = structuredClone(saved);
+  badSkipCode.plan.skipped = [{id:movie,title:'Test',code:'unknown-code' as Saved['plan']['skipped'][number]['code'],detail:'x'}];
+  expect(()=>validatePlan(badSkipCode)).toThrow();
+
+  const emptyWarning = structuredClone(saved);
+  emptyWarning.plan.warnings = [''];
+  expect(()=>validatePlan(emptyWarning)).toThrow();
+
+  const badSavedAt = structuredClone(saved);
+  badSavedAt.savedAt = '2026-12-01T00:00';
+  expect(()=>validatePlan(badSavedAt)).toThrow();
+
+  const badUtf8 = structuredClone(saved);
+  // 100 warnings x 1,500 emojis = 300,000 UTF-16 code units (<400k), 600,000 UTF-8 bytes (>400k)
+  badUtf8.plan.warnings = Array.from({length:100}, () => '😀'.repeat(1500));
+  expect(JSON.stringify(badUtf8).length).toBeLessThan(400000);
+  expect(()=>validatePlan(badUtf8)).toThrow();
 });

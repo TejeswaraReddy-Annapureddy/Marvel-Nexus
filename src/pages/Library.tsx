@@ -26,7 +26,7 @@ const events = [{id:'secret-wars',name:'Secret Wars'},{id:'doomsday',name:'Dooms
 
 export default function Library() {
   useDocumentMeta('Library', 'Search and filter every Marvel film and series in Marvel Nexus, and track what you have watched.');
-  const { state, setManyStatus, reset, exportJson, importJson, persisted } = useProgress();
+  const { state, setManyStatus, reset, exportJson, importJson, persisted, cloudAvailable } = useProgress();
   const [query, setQuery] = useState('');
   const [universe, setUniverse] = useState('all');
   const [phase, setPhase] = useState('all');
@@ -73,10 +73,12 @@ export default function Library() {
   const download = () => {
     const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url; a.download = 'marvel-nexus-progress.json'; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = 'marvel-nexus-progress.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const onImport = async (file: File | undefined) => {
-    if (!file || !window.confirm('Replace progress here and in your account if signed in? Export a backup first.')) return;
+    if (!file || !window.confirm(cloudAvailable
+      ? 'Replace progress here and in your account if signed in? Export a backup first.'
+      : 'Replace progress in this browser copy? Export a backup first.')) return;
     try { importJson(await file.text()); setMessage('Import requested. Check storage and sync status.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Import failed.'); }
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -124,7 +126,7 @@ export default function Library() {
 
       <section aria-labelledby="data" className="glass rounded-lg p-6">
         <h2 id="data" className="font-display text-2xl font-semibold">Your data</h2>
-        <p className="mt-1 text-sm text-mute">Guest progress stays here. Account changes sync when connected. {persisted ? '' : 'Storage is unavailable here, so progress will be lost on refresh. Export it to keep it.'}</p>
+        <p className="mt-1 text-sm text-mute">{cloudAvailable ? 'Guest progress stays here. Account changes sync when connected.' : 'Guest progress and signed-in browser copies stay in this browser and remain separate.'} {persisted ? '' : 'Storage is unavailable here, so progress will be lost on refresh. Export it to keep it.'}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" onClick={download} className="rounded border border-edge px-4 py-2">Export JSON</button>
           <button type="button" onClick={() => fileRef.current?.click()} className="rounded border border-edge px-4 py-2">Import JSON</button>
@@ -134,7 +136,7 @@ export default function Library() {
         {message && <p className="mt-3 text-sm" role="status">{message}</p>}
       </section>
 
-      <ConfirmDialog open={confirmReset} title="Reset all progress?" body="This clears all progress, including cloud progress when signed in. Export first if you want a backup." confirmLabel="Reset"
+      <ConfirmDialog open={confirmReset} title="Reset all progress?" body={cloudAvailable ? 'This clears all progress, including cloud progress when signed in. Export first if you want a backup.' : 'This clears all progress in this browser copy. Export first if you want a backup.'} confirmLabel="Reset"
         onCancel={() => setConfirmReset(false)} onConfirm={() => { reset(); setConfirmReset(false); setMessage('Reset requested. Check storage and sync status.'); }} />
       <ConfirmDialog open={confirmPhase} title="Mark these titles as watched?" body={`This marks ${phaseIds.length} released titles currently shown as watched.`} confirmLabel="Mark watched"
         onCancel={() => setConfirmPhase(false)} onConfirm={() => { setManyStatus(phaseIds, 'watched'); setConfirmPhase(false); }} />

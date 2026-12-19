@@ -57,7 +57,7 @@ async function tmdbGet(path: string, deps: Deps): Promise<Record<string, unknown
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
     const res = await f(`${API_BASE}${path}`, {
-      headers: { Authorization: `Bearer ${deps.token}`, accept: 'application/json' },
+      headers: { Authorization: `Bearer ${deps.token?.trim()}`, accept: 'application/json' },
       signal: ctl.signal,
     });
     if (!res.ok) throw new UpstreamError(`TMDB responded ${res.status}`);
@@ -193,11 +193,12 @@ export async function handleChunk(req: Request, deps: Deps): Promise<Response> {
   const raw = new URL(req.url).searchParams.get('chunk') ?? '';
   if (!/^\d{1,3}$/.test(raw) || Number(raw) >= CHUNK_COUNT) return json({ error: 'bad-chunk' }, 400, 'no-store');
   const chunk = Number(raw);
-  if (!deps.token) {
+  const token = deps.token?.trim();
+  if (!token) {
     const body: ChunkResponse = { available: false, reason: 'not-configured', chunk, chunks: CHUNK_COUNT, items: {} };
     return json(body, 200, 'no-store');
   }
-  const metas = await mapLimit(chunkIds(chunk), CONCURRENCY, (id) => getMeta(id, deps));
+  const metas = await mapLimit(chunkIds(chunk), CONCURRENCY, (id) => getMeta(id, { ...deps, token }));
   const items: Record<string, TitleMeta> = {};
   for (const m of metas) items[m.id] = m;
   const failed = metas.filter((m) => m.status === 'error').length;
@@ -228,11 +229,12 @@ export async function handleDetail(req: Request, deps: Deps): Promise<Response> 
   if (!gate.ok) return json({ error: 'rate-limited' }, 429, 'no-store', { 'retry-after': String(gate.retryAfter) });
   const id = new URL(req.url).searchParams.get('id') ?? '';
   if (!/^[a-z0-9-]{1,80}$/.test(id) || !Object.prototype.hasOwnProperty.call(TMDB_REFS, id)) return json({ error: 'unknown-id' }, 404, 'no-store');
-  if (!deps.token) {
+  const token = deps.token?.trim();
+  if (!token) {
     const body: DetailResponse = { available: false, reason: 'not-configured', item: null };
     return json(body, 200, 'no-store');
   }
-  const item = await getMeta(id, deps, true);
+  const item = await getMeta(id, { ...deps, token }, true);
   if (item.status === 'error') {
     const body: DetailResponse = { available: false, reason: 'upstream-error', item: null };
     return json(body, 200, 'no-store');
