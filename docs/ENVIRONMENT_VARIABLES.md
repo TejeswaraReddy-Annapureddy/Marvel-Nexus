@@ -18,7 +18,7 @@
 | Variable | Production | Preview (`feature/cinematic-redesign`) | Development |
 | --- | --- | --- | --- |
 | `VITE_ACCOUNT_SYNC_MODE` | Config (`cloud`) | Config (`cloud`) | Not set |
-| `VITE_SUPABASE_URL` | Config (`yxxzqoeyjocxuehyskfp`) | Config (`uecxcvwpikqnqdvcyhwe`) | Not set |
+| `VITE_SUPABASE_URL` | Config (`<production-project-ref>`) | Config (`<staging-project-ref>`) | Not set |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Config | Config | Not set |
 | `TMDB_READ_ACCESS_TOKEN` | Secret | Secret | Secret |
 
@@ -30,4 +30,4 @@
 
 ## Protection Bypass Note
 
-`[VERIFIED]` Running `vercel curl` against the SSO-protected Preview deployment created a **Protection Bypass for Automation** secret on project `prj_hSTIbGk14ZSBSg6yveIn6RlMAXgw`. It does not affect public Production traffic and can be revoked anytime under **Vercel → Project Settings → Deployment Protection**.
+`[VERIFIED]` Running `vercel curl` against the SSO-protected Preview deployment created a **Protection Bypass for Automation** secret on project `<vercel-project-id>`. It does not affect public Production traffic and can be revoked anytime under **Vercel → Project Settings → Deployment Protection**.

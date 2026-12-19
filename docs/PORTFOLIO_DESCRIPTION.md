@@ -4,7 +4,7 @@
 
 **Marvel Nexus — Unofficial Marvel Watchlist Planner & Multiverse Explorer**  
 *React, TypeScript, Vite, Tailwind CSS, Supabase (Auth/PostgreSQL/PLpgSQL), Vercel Serverless Functions, TMDB API, Vitest*  
-Live: https://marvel-nexus-psi.vercel.app
+Live: https://marvel-nexus-psi.vercel.app · Launched: December 2026
 
 - Designed and launched a local-first web application covering **136 curated Marvel titles** with a deterministic, **prerequisite-aware time-budgeted watch planner** (greedy tier selection + bounded swap search + strict/flexible day packing) across 12 roadmaps.
 - Engineered **conflict-safe cloud synchronization** using Google OAuth (PKCE), Web Locks, UUID revision **compare-and-swap (CAS)**, 3-way structural merging, epoch tombstones, and three `SECURITY DEFINER` PostgreSQL RPCs with pinned empty `search_path` and strict server-side JSONB validation.

@@ -2,9 +2,12 @@
 
 ## 1. Secret Scanning Verification (19 Dec 2026)
 
-`[VERIFIED]` Scanned all **143 tracked files** and all **4 commits** in Git history for Supabase secret/JWT/publishable keys, Google OAuth secrets, private key blocks, Postgres URIs with passwords, GitHub/Vercel tokens, and literal TMDB tokens:
-- **Result:** `0` credential hits.
+`[VERIFIED]` Scanned the full Git history (all refs / 5 commits, ~868 KB) and tracked source using **Gitleaks v8.30.1** (`--redact`):
+- **Real credentials found in Git history or tracked files:** **`0`**.
+- **False positive flagged by Gitleaks:** `src/data/art.ts:29` (`generic-api-key`) matches the editorial key `'secret-wars': 'avengers-secret-wars-2027'` (not a secret).
+- **Local git-ignored files:** Gitleaks directory scan also flagged `.env.local`, `.env.staging.local`, `.phase1-recovery-af7b232/src/data/art.ts`, and `dist/assets/index-*.js` — all are excluded by `.gitignore` and have never been committed.
 - **Tracked `.env*` files:** `.env.example` only (placeholder comment + empty `TMDB_READ_ACCESS_TOKEN=`).
+- **Operational hygiene:** Local Windows paths, staging/production Supabase project refs, internal Vercel IDs, and raw personal email addresses were redacted from public Markdown documentation prior to public release.
 
 ## 2. Implemented Security Controls
 
@@ -31,5 +34,5 @@
 - `[LIMITATION]` Browser `localStorage` caches are unencrypted and retained on ordinary sign-out for offline recovery; shared-device users must clear site data after signing out.
 - `[LIMITATION]` Rate limiting on `/api/*` is per serverless instance (not global).
 - `[LIMITATION]` `@supabase/auth-js` v2.120 documents a known caveat where certain 401/403/404 logout errors return `error: null` with local state cleared.
-- `[LIMITATION]` `vercel curl` created a Protection Bypass for Automation secret on project `prj_hSTIbGk14ZSBSg6yveIn6RlMAXgw`; revoke in Vercel Deployment Protection settings if unused.
+- `[LIMITATION]` `vercel curl` created a Protection Bypass for Automation secret on project `<vercel-project-id>`; revoke in Vercel Deployment Protection settings if unused.
 - `[UNVERIFIED]` Full isolated restore of the 17 Dec Production database dump has not yet succeeded.

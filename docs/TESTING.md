@@ -47,9 +47,9 @@ Checks every mapping in `src/data/tmdb-ids.ts` against TMDB (title/year guard, p
 
 ## 3. Verified Live Production Checks (19 Dec 2026)
 
-`[VERIFIED]` Read-only HTTP & bundle checks on `https://marvel-nexus-psi.vercel.app` (`dpl_7Ag5PvzCAHLZGSTTqxSDrZUERAom`):
+`[VERIFIED]` Read-only HTTP & bundle checks on `https://marvel-nexus-psi.vercel.app` (`<production-deployment-id>`):
 - `/my-nexus` → HTTP `200` + all configured security headers active.
-- Live JS bundle targets `yxxzqoeyjocxuehyskfp`, excludes `uecxcvwpikqnqdvcyhwe`, compiles `ACCOUNT_SYNC_MODE` to `'cloud'`.
+- Live JS bundle targets `<production-project-ref>`, excludes `<staging-project-ref>`, compiles `ACCOUNT_SYNC_MODE` to `'cloud'`.
 - `/api/titles?chunk=0` → HTTP `200`, `"available":true`.
 - `/api/title?id=iron-man-2008` → HTTP `200`, `available: true`, `status: "ok"`.
 - `/definitely-not-a-page-xyz` → HTTP `404`.

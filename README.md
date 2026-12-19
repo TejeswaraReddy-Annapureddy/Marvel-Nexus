@@ -5,7 +5,7 @@
 An **unofficial, fan-made** Marvel watchlist planner, progress tracker, and multiverse explorer.
 
 - **Live site:** https://marvel-nexus-psi.vercel.app
-- **Baseline release:** `v1.0.0` (commit `9754c176ef1634292485e91a1c0a803d35f1c3c6`)
+- **Launched:** December 2026 (`v1.0.0`, commit `9754c176ef1634292485e91a1c0a803d35f1c3c6`)
 - **Status:** Live in Production (see [Project Status](docs/PROJECT_STATUS.md))
 
 > **Disclaimer:** Marvel Nexus is an independent fan project. It is **not** affiliated with, sponsored by, or endorsed by Marvel, Disney, Sony, or any other rights holder. It hosts no video and links to no streaming sources. Artwork, synopses, and cast metadata are fetched at runtime from TMDB; the official TMDB attribution logo and notice are included.
@@ -41,7 +41,23 @@ Marvel Nexus combines a curated **136-title catalog** with a deterministic, prer
 
 ## Screenshots
 
-No repository-tracked desktop/mobile screenshot PNGs were present at closure (`public/og-image.png` is the 1200 × 630 social preview card). Add verified screenshots captured from https://marvel-nexus-psi.vercel.app here in a future docs pass.
+Captured from the live Production deployment at https://marvel-nexus-psi.vercel.app (December 2026, guest mode).
+
+### Desktop (1280 × 720)
+
+![Marvel Nexus Desktop Homepage](docs/screenshots/desktop-home.png)
+
+| Watchlist Planner | Library (136 Titles, TMDB Posters) |
+| --- | --- |
+| ![Watchlist Planner](docs/screenshots/desktop-planner.png) | ![Library Grid](docs/screenshots/desktop-library.png) |
+
+### Mobile (390 × 844)
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.png" alt="Marvel Nexus Mobile Homepage" width="320" />
+</p>
+
+*Note: Posters shown in the Library screenshot are served at runtime from TMDB and remain the property of their respective rights holders.*
 
 ---
 
@@ -127,7 +143,7 @@ VITE_ACCOUNT_SYNC_MODE=cloud   # 'cloud' enables RPC sync; omitted or any other 
 - **Signed-in mode:** Google OAuth (PKCE) redirects to `/my-nexus`. Account data is scoped under `marvel-nexus:account:<uid>:sync:v2` and never auto-imports guest progress or guest plans. Users may explicitly merge guest history (newer timestamp wins; account wins ties).
 - **Cloud sync:** Enabled only when `VITE_ACCOUNT_SYNC_MODE=cloud`. Uses PostgreSQL RPCs (`nexus_sync`, `nexus_export`, `nexus_delete`) with `SECURITY DEFINER`, pinned empty `search_path`, active-session checks, row locking, UUID revision CAS, and full saved-plan/progress validation.
 - **Sign-out & deletion:** Sign-out clears the local session (`scope: 'local'`, which also attempts server refresh-token revocation); browser caches stay on-device for offline recovery unless site data is cleared. Permanent deletion requires typing `DELETE` and a sign-in within the last 10 minutes.
-- **Privacy contact:** `tejeswarreddy134@gmail.com` (see `/privacy` on the live site).
+- **Privacy contact:** See the `/privacy` page on the live site.
 
 ---
 

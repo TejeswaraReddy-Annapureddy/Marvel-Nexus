@@ -5,7 +5,7 @@ All notable milestones are derived directly from repository Git history.
 ## `v1.0.0` — 2026-12-19 (Production Launch Baseline)
 
 **Launch commit:** `9754c176ef1634292485e91a1c0a803d35f1c3c6`  
-**Vercel deployment:** `dpl_7Ag5PvzCAHLZGSTTqxSDrZUERAom` (`https://marvel-nexus-psi.vercel.app`)
+**Vercel deployment:** `<production-deployment-id>` (`https://marvel-nexus-psi.vercel.app`)
 
 ### `9754c17` — Harden cloud sync validation, error handling, and staging preview mode
 - Added explicit `--cloud` flag and `VITE_ACCOUNT_SYNC_MODE` injection/banner to `scripts/preview-staging.mjs`.

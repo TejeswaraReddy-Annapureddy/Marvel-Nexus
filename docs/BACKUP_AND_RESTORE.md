@@ -6,10 +6,10 @@
 
 | Artifact | Location | Size | SHA-256 | Status |
 | --- | --- | --- | --- | --- |
-| **Original Production DB Dump** | `C:\MarvelNexus-Recovery\production-backups\MarvelNexus-production-20261217-184725.dump` | `397,682` bytes | `FE04E09EC52F5C82B43E8E5C9AAD51808F33EFCB624DE80AB1B1C45C28C151AC` | `[VERIFIED]` Exists, hash matches |
+| **Original Production DB Dump** | `<local-recovery-dir>/production-backups/MarvelNexus-production-20261217-184725.dump` | `397,682` bytes | `FE04E09EC52F5C82B43E8E5C9AAD51808F33EFCB624DE80AB1B1C45C28C151AC` | `[VERIFIED]` Exists, hash matches |
 | **Secondary Verified Dump Copy** | Created during closure (see closure report for exact filename) | `397,682` bytes | Matches original | `[VERIFIED]` Copy-only; original untouched |
-| **Supabase Root CA** | `C:\MarvelNexus-Recovery\prod-ca-2021.crt` | Present | Not hashed here | `[VERIFIED]` Exists (public CA cert) |
-| **Git Repository** | `C:\Files\Coding Files\Projects\marvel-nexus\marvel-nexus` & private GitHub remote | — | Launch commit `9754c176ef1634292485e91a1c0a803d35f1c3c6` | `[VERIFIED]` Source of truth |
+| **Supabase Root CA** | `<local-recovery-dir>/prod-ca-2021.crt` | Present | Not hashed here | `[VERIFIED]` Exists (public CA cert) |
+| **Git Repository** | `<project-root>` & private GitHub remote | — | Launch commit `9754c176ef1634292485e91a1c0a803d35f1c3c6` | `[VERIFIED]` Source of truth |
 | **Final Closure Source Archive** | Outside repo (see closure report for exact path & hash) | — | Recorded in `.sha256` sidecar | Excludes `.env*`, `node_modules`, `dist`, DB dumps |
 
 ## 2. What the Database Dump Contains vs. Excludes
@@ -29,7 +29,7 @@
 ```powershell
 # Run only to a NEW unique filename on a BitLocker-protected, non-synced folder.
 $env:PGSSLMODE = 'verify-full'
-$env:PGSSLROOTCERT = 'C:\MarvelNexus-Recovery\prod-ca-2021.crt'
+$env:PGSSLROOTCERT = '<local-recovery-dir>/prod-ca-2021.crt'
 pg_dump -W --verbose --format=custom --host '<host>' --port 5432 --username '<username>' --dbname postgres --file '<new-unique-path.dump>'
 Get-FileHash -LiteralPath '<new-unique-path.dump>' -Algorithm SHA256
 pg_restore --list '<new-unique-path.dump>' | Out-Null

@@ -4,20 +4,20 @@
 
 | Environment | Branch | Vercel URL / Alias | Supabase Project |
 | --- | --- | --- | --- |
-| **Production** | `main` | `https://marvel-nexus-psi.vercel.app` | `yxxzqoeyjocxuehyskfp` |
-| **Preview / Staging** | `feature/cinematic-redesign` | `https://marvel-nexus-git-feature-cinem-d450bc-tejeswara-reddys-projects.vercel.app` | `uecxcvwpikqnqdvcyhwe` |
+| **Production** | `main` | `https://marvel-nexus-psi.vercel.app` | `<production-project-ref>` |
+| **Preview / Staging** | `feature/cinematic-redesign` | `https://marvel-nexus-git-feature-cinem-d450bc-tejeswara-reddys-projects.vercel.app` | `<staging-project-ref>` |
 
-`[VERIFIED]` Vercel project: `tejeswara-reddys-projects/marvel-nexus` (`prj_hSTIbGk14ZSBSg6yveIn6RlMAXgw`).
+`[VERIFIED]` Vercel project: `tejeswara-reddys-projects/marvel-nexus` (`<vercel-project-id>`).
 
 ## 2. Production Launch Baseline (Verified 19 Dec 2026)
 
 - **Commit:** `9754c176ef1634292485e91a1c0a803d35f1c3c6`
-- **Deployment ID:** `dpl_7Ag5PvzCAHLZGSTTqxSDrZUERAom` (`● Ready`, built in 23 s)
-- **Direct Deployment URL:** `https://marvel-nexus-1yb68xhxy-tejeswara-reddys-projects.vercel.app`
+- **Deployment ID:** `<production-deployment-id>` (`● Ready`, built in 23 s)
+- **Direct Deployment URL:** `<production-deployment-url>`
 - **Serverless builds:** `λ api/title` (24.41 KB, `iad1`), `λ api/titles` (24.45 KB, `iad1`)
 - **Live checks verified:**
   - `/my-nexus` → HTTP `200`, security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`, CSP) active.
-  - Live JS bundle (`assets/time-BDbK1fwn.js`) contains `yxxzqoeyjocxuehyskfp`, excludes `uecxcvwpikqnqdvcyhwe`, and compiles `ACCOUNT_SYNC_MODE` to `'cloud'`.
+  - Live JS bundle (`assets/time-BDbK1fwn.js`) contains `<production-project-ref>`, excludes `<staging-project-ref>`, and compiles `ACCOUNT_SYNC_MODE` to `'cloud'`.
   - `/api/titles?chunk=0` → HTTP `200`, `"available":true`.
   - `/api/title?id=iron-man-2008` → HTTP `200`, `available: true`, `status: "ok"`.
   - `/definitely-not-a-page-xyz` → HTTP `404`.
@@ -33,15 +33,15 @@
 ### Production
 - Supabase Site URL: `https://marvel-nexus-psi.vercel.app`
 - Allowed redirect URL: `https://marvel-nexus-psi.vercel.app/my-nexus`
-- Google Web Client Authorized Redirect URI: `https://yxxzqoeyjocxuehyskfp.supabase.co/auth/v1/callback`
+- Google Web Client Authorized Redirect URI: `https://<production-project-ref>.supabase.co/auth/v1/callback`
 - Publishing status: `[HISTORICAL — owner-reported 19 Dec 2026]` Published to **In Production**.
 
 ### Staging
 - Allowed redirect URLs `[HISTORICAL]`:
   - `http://127.0.0.1:43841/my-nexus`
-  - `https://marvel-nexus-eq4j99sez-tejeswara-reddys-projects.vercel.app/my-nexus`
+  - `<preview-deployment-url>/my-nexus`
   - `https://marvel-nexus-git-feature-cinem-d450bc-tejeswara-reddys-projects.vercel.app/my-nexus`
-- Staging Google callback: `https://uecxcvwpikqnqdvcyhwe.supabase.co/auth/v1/callback`
+- Staging Google callback: `https://<staging-project-ref>.supabase.co/auth/v1/callback`
 
 ## 5. Safe Future Deployment Workflow
 

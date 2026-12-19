@@ -4,8 +4,8 @@
 
 | Environment | Supabase Project Ref | URL | Status |
 | --- | --- | --- | --- |
-| **Staging** | `uecxcvwpikqnqdvcyhwe` (`Marvel-Nexus-staging`, Mumbai) | `https://uecxcvwpikqnqdvcyhwe.supabase.co` | `[HISTORICAL/VERIFIED]` Reconciled with 7 helpers + `nexus_sync` + Mig 2 `valid_progress` |
-| **Production** | `yxxzqoeyjocxuehyskfp` (`Marvel-Nexus`) | `https://yxxzqoeyjocxuehyskfp.supabase.co` | `[HISTORICAL — owner-reported 19 Dec 2026]` Migrations applied, 12/12 checks PASS, 8/8 imported entries |
+| **Staging** | `<staging-project-ref>` (`Marvel-Nexus-staging`, Mumbai) | `https://<staging-project-ref>.supabase.co` | `[HISTORICAL/VERIFIED]` Reconciled with 7 helpers + `nexus_sync` + Mig 2 `valid_progress` |
+| **Production** | `<production-project-ref>` (`Marvel-Nexus`) | `https://<production-project-ref>.supabase.co` | `[HISTORICAL — owner-reported 19 Dec 2026]` Migrations applied, 12/12 checks PASS, 8/8 imported entries |
 
 ## 2. Schema & Migrations
 
