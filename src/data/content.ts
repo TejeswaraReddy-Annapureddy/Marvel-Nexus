@@ -137,7 +137,7 @@ export const CONTENT: ContentItem[] = [
     contentType: 'movie', runtimeMinutes: 152, runtimeConfidence: 'reported',
     universeId: 'mcu', sagaId: 'multiverse-saga', phaseId: 'phase-6', canon: 'mcu-canon', animated: false,
     posterRef: null, backdropRef: null,
-    synopsis: 'Upcoming Marvel Studios film directed by Anthony and Joe Russo.',
+    synopsis: 'Marvel Studios film directed by Anthony and Joe Russo.',
     characters: [], prerequisiteIds: [], relevance: {},
     sources: [
       { label: 'Disney official page (US date, directors)', url: 'https://movies.disney.com/avengers-doomsday' },
